@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Joey Rides to School</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3ff; color-scheme: light;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+    font-family: Fredoka, 'Baloo 2', system-ui, sans-serif; }
+  canvas { display: block; }
+  .ov { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: opacity .5s; z-index: 5; }
+  .ov.hide { opacity: 0; pointer-events: none; }
+  #again { justify-content: flex-end; padding-bottom: max(40px, env(safe-area-inset-bottom)); box-sizing: border-box; }
+  #title { background: radial-gradient(ellipse at center, rgba(255,255,255,.05), rgba(20,60,110,.35)); }
+  .name { font-size: clamp(40px, 9vw, 92px); font-weight: 700; line-height: 1.02; text-align: center; padding: 0 16px;
+    color: #fff; -webkit-text-stroke: 0; text-shadow: 0 4px 0 #c2342b, 0 8px 0 #1d3f8f, 0 14px 24px rgba(0,0,0,.35); }
+  .big { margin-top: 30px; width: 136px; height: 136px; border-radius: 50%; border: 0; cursor: pointer;
+    background: radial-gradient(circle at 35% 28%, #d9ffd0 0 12%, #5fd35a 42%, #2c9a35 78%, #1d7426 100%);
+    box-shadow: 0 10px 0 #145a1c, 0 18px 30px rgba(0,0,0,.35), inset 0 -8px 14px rgba(0,60,10,.35);
+    display: inline-flex; align-items: center; justify-content: center; animation: bob 1.6s ease-in-out infinite; }
+  .big:active { transform: translateY(6px); box-shadow: 0 4px 0 #145a1c, 0 8px 16px rgba(0,0,0,.35); }
+  .big svg { width: 62px; height: 62px; }
+  @keyframes bob { 50% { transform: translateY(-8px) scale(1.03); } }
+  #home { position: fixed; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); z-index: 6;
+    width: 56px; height: 56px; border-radius: 50%; display: flex; cursor: pointer; align-items: center; justify-content: center;
+    background: rgba(20,60,120,.35); box-shadow: inset 0 0 0 2px rgba(255,255,255,.5); }
+  #home svg { width: 26px; height: 26px; }
+  #pedal { position: fixed; right: max(22px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); z-index: 6;
+    width: clamp(120px, 20vmin, 170px); height: clamp(120px, 20vmin, 170px); border-radius: 50%; border: 0; cursor: pointer; display: none;
+    background: radial-gradient(circle at 35% 28%, #d9ffd0 0 12%, #5fd35a 42%, #2c9a35 78%, #1d7426 100%);
+    box-shadow: 0 10px 0 #145a1c, 0 18px 30px rgba(0,0,0,.3), inset 0 -8px 14px rgba(0,60,10,.35);
+    align-items: center; justify-content: center; touch-action: none; }
+  #pedal svg { width: 64%; height: 64%; pointer-events: none; }
+  #pedal.on { transform: translateY(6px) scale(.97); box-shadow: 0 4px 0 #145a1c, 0 8px 16px rgba(0,0,0,.3); }
+  #pedal.hint { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.12); box-shadow: 0 10px 0 #145a1c, 0 0 0 16px rgba(255,255,255,.55); } }
+  #bell { position: fixed; left: max(22px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom)); z-index: 6;
+    width: clamp(84px, 13vmin, 112px); height: clamp(84px, 13vmin, 112px); border-radius: 50%; border: 0; cursor: pointer; display: none;
+    background: radial-gradient(circle at 35% 28%, #fff7c9 0 12%, #ffd44a 45%, #e0a516 80%, #b07a0c 100%);
+    box-shadow: 0 8px 0 #8a5d06, 0 14px 24px rgba(0,0,0,.3); align-items: center; justify-content: center; }
+  #bell svg { width: 60%; height: 60%; pointer-events: none; }
+  #bell:active { transform: translateY(5px); box-shadow: 0 3px 0 #8a5d06; }
+  #track { position: fixed; top: max(20px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 4; display: none;
+    width: min(62vw, 560px); height: 52px; }
+  #track .line { position: absolute; left: 0; right: 0; top: 24px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.7);
+    box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+  #track .fill { position: absolute; left: 0; top: 24px; height: 8px; border-radius: 4px; background: #ffcf3f; width: 0; }
+  #track .stop { position: absolute; top: 6px; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%; background: #fff;
+    box-shadow: 0 3px 8px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; transition: transform .3s, background .3s; }
+  #track .stop svg { width: 30px; height: 30px; }
+  #track .stop.done { background: #ffe27a; transform: scale(1.12); }
+  #track .me { position: absolute; top: -2px; width: 30px; height: 30px; margin-left: -15px; border-radius: 50%; background: #5cc46a;
+    box-shadow: 0 0 0 3px #fff, 0 3px 8px rgba(0,0,0,.3); transition: left .2s linear; }
+  #track .me::after { content: ''; position: absolute; left: 17px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: #222; box-shadow: 0 0 0 2px #fff; }
+</style>
+</head>
+<body>
+<div id="title" class="ov">
+  <div class="name">Joey Rides<br>to School</div>
+  <button class="big" id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="#fff"/></svg></button>
+</div>
+<div id="again" class="ov hide"><button class="big" id="againBtn" aria-label="Again"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" fill="#fff"/></svg></button></div>
+<div id="track"><div class="line"></div><div class="fill"></div><div class="me"></div></div>
+<button id="pedal" aria-label="Pedal"><svg viewBox="0 0 64 64"><circle cx="15" cy="42" r="11" fill="none" stroke="#fff" stroke-width="5"/><circle cx="49" cy="42" r="11" fill="none" stroke="#fff" stroke-width="5"/><path d="M15 42l11-18h16l7 18M26 24l7 18 9-18M22 18h9M40 16h6" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button id="bell" aria-label="Bell"><svg viewBox="0 0 64 64"><path d="M32 10c-10 0-16 8-16 18v10l-5 7h42l-5-7V28c0-10-6-18-16-18z" fill="#fff"/><circle cx="32" cy="51" r="5" fill="#fff"/><path d="M46 8q6 4 7 11M18 8q-6 4-7 11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg></button>
+<a id="home" href="../v2/index.html" aria-label="Back to the games">
+  <svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z" fill="#fff"/></svg></a>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

@@ -20,7 +20,7 @@ async function play(k) {
   m.start();
 }
 function home() { if (!playing) return; resetGame(); showMenu(); }
-document.querySelectorAll('#cards .card').forEach(c => c.addEventListener('click', () => play(c.dataset.g)));
+document.querySelectorAll('#cards .card').forEach(c => c.addEventListener('click', () => c.dataset.href ? location.href = c.dataset.href : play(c.dataset.g)));
 $('#home').addEventListener('click', home);
 showMenu();
 if (TEST) { window.__menu = { play, home }; const g = new URLSearchParams(location.hash.slice(1)).get('g'); if (g) play(g); }

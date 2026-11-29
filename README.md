@@ -3,6 +3,33 @@
 A small collection of toddler games. The start screen is a menu; in a game,
 press and hold the 🏠 button (top left) for a second to come back to it.
 
+## Joey Rides to School (3D): `bike/index.html`
+
+Joey the T-Rex and Unicorn ride their bikes through Jazzyville, a sunny little American
+town (picket fences, porches with flags, a water tower, an ice cream shop, a red-brick
+school with a bell tower and a yellow school bus).
+
+1. Helmets first: Joey picks one of three helmets (stars, lightning, dino spikes), then
+   Unicorn picks one (hearts, sparkles, rainbow). The horn pokes out of the top.
+2. Hold the big green button (or anywhere on the screen) to pedal; the yellow button rings
+   the bell. The bar at the top shows the stops.
+3. Stops on the way:
+   - A kitty stuck in a tree: tap it; it jumps onto Joey's helmet and slides down his tail.
+   - Ice cream: pick a flavor (strawberry, chocolate, mint chip); Unicorn gets a rainbow
+     one; tap three times to lick it up.
+   - Joey's dino friend (a purple triceratops): knock on the door, he comes out, puts on
+     his helmet, and everyone waits while he climbs on his bike.
+4. School: the bell rings, confetti, and a button to ride again.
+
+The course is one "circuit"; the stops are listed in `run()` in `bike/game.js`, so more
+courses can be added the same way. Same three.js copy as v2 (`v2/three.module.min.js`), no
+other dependencies. Open over http, like the other games; it is also on the v2 menu.
+
+Voice lines are listed in `LINES` in `bike/game.js` and generated with the same Kokoro
+voice as the other games:
+
+    python3 tools/generate-bike-voice.py --model kokoro-v1.0.onnx --voices voices-v1.0.bin
+
 ## Busy Board
 
 A wooden busy board with six gadgets and no rules:
