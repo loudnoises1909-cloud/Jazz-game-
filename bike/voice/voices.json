@@ -1,8 +1,10 @@
 {
  "intro": "intro.mp3",
+ "intro2": "intro2.mp3",
  "helmetJoey": "helmetJoey.mp3",
  "helmetOn": "helmetOn.mp3",
  "helmetUni": "helmetUni.mp3",
+ "wazzyHelmet": "wazzyHelmet.mp3",
  "uniOn": "uniOn.mp3",
  "go": "go.mp3",
  "holdHint": "holdHint.mp3",
@@ -24,5 +26,13 @@
  "wait": "wait.mp3",
  "ready": "ready.mp3",
  "school": "school.mp3",
- "yay": "yay.mp3"
+ "yay": "yay.mp3",
+ "hillUp": "hillUp.mp3",
+ "hillDown": "hillDown.mp3",
+ "falls": "falls.mp3",
+ "fallsHint": "fallsHint.mp3",
+ "rainbow": "rainbow.mp3",
+ "ranch": "ranch.mp3",
+ "ranchHint": "ranchHint.mp3",
+ "ranchYay": "ranchYay.mp3"
 }

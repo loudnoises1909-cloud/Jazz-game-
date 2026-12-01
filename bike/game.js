@@ -1,5 +1,6 @@
-// Joey Rides to School: a T-Rex (Joey) and a unicorn ride their bikes through a little American town.
-// Helmets first, then three stops on the way: a kitty in a tree, ice cream, and picking up Joey's dino friend.
+// Joey's Bike Rides: Joey the T-Rex and Rosy the unicorn ride their bikes. Helmets first, every time.
+// Course 1, to school through Pinkytown: a kitty in a tree, ice cream, and picking up Joey's friend Wazzy.
+// Course 2, through the magical park to the unicorn ranch: up and down hills, a waterfall, lots of unicorns.
 import * as THREE from '../v2/three.module.min.js';
 import { RoundedBoxGeometry } from '../v2/addons/geometries/RoundedBoxGeometry.js';
 
@@ -21,10 +22,12 @@ const sleep = ms => new Promise(r => setTimeout(r, FAST ? Math.min(ms, 60) : ms)
 // ───────────────────────── voice lines (Kokoro mp3s in voice/, device voice as a fallback) ─────────────────────────
 // m = moods, used for the pace when the lines are generated (tools/generate-bike-voice.py)
 const LINES = [
-  { k: 'intro', t: "Good morning, Joey! It's time to ride to school, with Unicorn!", m: 'happy' },
+  { k: 'intro', t: "Good morning, Joey! It's time to ride to school, with Rosy!", m: 'happy' },
+  { k: 'intro2', t: "Good morning, Joey! Today, Joey, Rosy and Wazzy are riding through the magical park, all the way to the unicorn ranch!", m: 'happy' },
   { k: 'helmetJoey', t: 'But wait! Joey, you need to wear your helmet! Which helmet do you want?', m: 'question' },
   { k: 'helmetOn', t: 'Click! Helmet on. Safe and snug!', m: 'happy' },
-  { k: 'helmetUni', t: 'Unicorn needs a helmet too! Which one for Unicorn?', m: 'question' },
+  { k: 'helmetUni', t: 'Rosy needs a helmet too! Which one for Rosy?', m: 'question' },
+  { k: 'wazzyHelmet', t: 'And Wazzy is wearing his helmet too. Good job, Wazzy!', m: 'happy' },
   { k: 'uniOn', t: 'Click! Now everybody is safe.', m: 'happy' },
   { k: 'go', t: "Ready, set, let's ride! Hold the green button to pedal!", m: 'excited' },
   { k: 'holdHint', t: 'Press and hold the green button, to ride!', m: 'gentle' },
@@ -36,17 +39,25 @@ const LINES = [
   { k: 'onward', t: "Let's keep riding!", m: 'happy' },
   { k: 'ice', t: 'Look! Ice cream! Which flavor do you want?', m: 'excited' },
   { k: 'iceHint', t: 'Tap an ice cream!', m: 'gentle' },
-  { k: 'iceUni', t: 'And a rainbow one for Unicorn!', m: 'happy' },
+  { k: 'iceUni', t: 'And a rainbow one for Rosy!', m: 'happy' },
   { k: 'iceLick', t: 'Yummy! Tap the ice cream, to take a lick!', m: 'happy' },
   { k: 'iceDone', t: 'All gone! That was delicious!', m: 'celebrate' },
-  { k: 'friend', t: "This is where Joey's dino friend lives! Knock on the door!", m: 'happy' },
+  { k: 'friend', t: "This is where Joey's friend Wazzy lives! Knock on the door!", m: 'happy' },
   { k: 'doorHint', t: 'Tap the door, knock knock!', m: 'gentle' },
-  { k: 'friendHi', t: "Hi, friend! Let's ride to school together!", m: 'excited' },
-  { k: 'friendHelmet', t: 'Our friend is putting on his helmet too. Good job!', m: 'happy' },
-  { k: 'wait', t: "Now let's wait for our friend, to get on his bike.", m: 'gentle' },
+  { k: 'friendHi', t: "Hi, Wazzy! Let's ride to school together!", m: 'excited' },
+  { k: 'friendHelmet', t: 'Wazzy is putting on his helmet too. Good job, Wazzy!', m: 'happy' },
+  { k: 'wait', t: "Now let's wait for Wazzy, to get on his bike.", m: 'gentle' },
   { k: 'ready', t: "Everybody's ready! Let's go!", m: 'excited' },
   { k: 'school', t: "Look! There's the school!", m: 'excited' },
   { k: 'yay', t: 'Hooray! Joey made it to school! Great job!', m: 'celebrate' },
+  { k: 'hillUp', t: 'Up, up, up the big hill! Keep pedaling!', m: 'excited' },
+  { k: 'hillDown', t: 'Wheee! Down the hill we go!', m: 'celebrate' },
+  { k: 'falls', t: 'Look! A big waterfall! Tap the water!', m: 'excited' },
+  { k: 'fallsHint', t: 'Tap the waterfall!', m: 'gentle' },
+  { k: 'rainbow', t: 'Splash! A rainbow! How magical!', m: 'celebrate' },
+  { k: 'ranch', t: 'We made it to the unicorn ranch! So many unicorns! Tap the unicorns, to say hello!', m: 'excited' },
+  { k: 'ranchHint', t: 'Tap a unicorn, to say hello!', m: 'gentle' },
+  { k: 'ranchYay', t: 'Hooray! The unicorns are so happy to see Rosy! Great job, Joey!', m: 'celebrate' },
 ];
 const LINE = Object.fromEntries(LINES.map(l => [l.k, l.t]));
 
@@ -60,7 +71,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const HAZE = 0xd9efff;
+const HAZE = 0xdcf1ff;
 scene.fog = new THREE.Fog(HAZE, 45, 125);
 const camera = new THREE.PerspectiveCamera(35, 1, .1, 400);
 const cam = { look: V3(), pos: V3(), wantLook: V3(), wantPos: V3(), speed: 2.5, last: null };
@@ -78,6 +89,14 @@ scene.background = canvasTex(4, 256, (g, w, h) => {
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 });
 
+// the sky: a dome that follows the camera, light blue at the horizon (matching the haze), deeper blue above
+const skyDome = (() => {
+  const geo = new THREE.SphereGeometry(330, 32, 20), pos = geo.attributes.position, cols = [], lo = new THREE.Color(0xd6eeff), hi = new THREE.Color(0x3f9fe8), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) { const k = clamp(pos.getY(i) / 330 * 2.6, 0, 1); c.lerpColors(lo, hi, Math.pow(k, .6)); cols.push(c.r, c.g, c.b); }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+  m.renderOrder = -10; scene.add(m); return m;
+})();
 const hemi = new THREE.HemisphereLight(0xcfeaff, 0x7fb25a, 1.25); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -116,13 +135,13 @@ function setTube(m, a, b) {
   m.scale.set(m.userData.r, L, m.userData.r);
 }
 // instanced copies of one shape (fences, flowers, lane marks)
-function instanced(geo, mat, list, shadow = true) {
+function instanced(geo, mat, list, shadow = true, parent = scene) {
   const im = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D();
   list.forEach((p, i) => {
     o.position.set(p[0], p[1], p[2]); o.rotation.set(0, p[6] || 0, 0); o.scale.set(p[3], p[4], p[5]); o.updateMatrix();
     im.setMatrixAt(i, o.matrix); if (p[7] !== undefined) im.setColorAt(i, new THREE.Color(p[7]));
   });
-  im.castShadow = shadow; im.receiveShadow = true; scene.add(im); return im;
+  im.castShadow = shadow; im.receiveShadow = true; parent.add(im); return im;
 }
 
 // ───────────────────────── textures drawn in code ─────────────────────────
@@ -238,6 +257,8 @@ const SFX = {
   yay: () => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => { tone({ f, at: now() + i * .09, d: .6, v: .08, type: 'triangle' }); }),
   schoolBell: () => { for (let i = 0; i < 8; i++) { tone({ f: 1568, at: now() + i * .16, d: .5, v: .1, type: 'triangle' }); tone({ f: 3920, at: now() + i * .16, d: .2, v: .025 }); } },
   ding: () => { tone({ f: 1760, d: .6, v: .1, type: 'triangle' }); tone({ f: 2637, d: .4, v: .04 }); },
+  neigh: (p = 1) => { for (let i = 0; i < 8; i++) tone({ f: (760 + (i % 2) * 150 - i * 40) * p, at: now() + i * .055, d: .09, v: .05, type: 'sawtooth', a: .01 }); noise({ at: now() + .5, d: .25, v: .2, f1: 500, f2: 250, q: .8 }); },
+  splash: () => { noise({ d: .7, v: .35, f1: 1800, f2: 400, q: .7 }); for (let i = 0; i < 5; i++) tone({ f: rand(900, 1700), f2: rand(400, 700), at: now() + .1 + i * .06, d: .12, v: .04 }); },
 };
 // a bouncy little tune (original), quiet under the voice
 let musicOn = false, musicBase = .5;
@@ -330,7 +351,8 @@ function updateParts(dt) {
   }
 }
 
-// ───────────────────────── the town ─────────────────────────
+// ───────────────────────── the town (first course) ─────────────────────────
+const preTown = new Set(scene.children);
 const ROAD_Z = 0, ROAD_W = 4.4;
 const X0 = -40, X1 = 230;
 // the course: where Joey starts, and where he stops
@@ -460,8 +482,8 @@ for (let x = X0 + 4; x < SCHOOL_X - 6; x += rand(8.5, 10)) {
   if (Math.random() < .8) tree(x + 4.6, -6.5, rand(.8, 1.05));
 }
 house(START_X - 1, -9, { color: 0xffe27a, roof: 0xb9473c, w: 5, gableFront: true, porch: true, flag: true, twoStory: false, shutter: 0x3a8a52, name: 'JOEY' });
-// the dino friend's house, with a door that opens
-const friendHouse = house(FRIEND_X - 2, -9, { color: 0xe7dcff, roof: 0x5a3f9a, w: 5, gableFront: true, porch: true, twoStory: false, shutter: 0xffcf3f, flag: false, name: 'DINO', noDoor: true });
+// Wazzy's house, with a door that opens
+const friendHouse = house(FRIEND_X - 2, -9, { color: 0xe7dcff, roof: 0x5a3f9a, w: 5, gableFront: true, porch: true, twoStory: false, shutter: 0xffcf3f, flag: false, name: 'WAZZY', noDoor: true });
 const friendDoor = new THREE.Group(); friendDoor.position.set(-.35, 0, 2.07); friendHouse.add(friendDoor);
 mesh(G.box, M(0x2f7fe0), .35, .72, .03, friendDoor, .7, 1.3, .06);
 mesh(G.sph, M(0xffd23f, { metalness: .6, roughness: .3 }), .6, .72, .08, friendDoor, .045);
@@ -489,12 +511,12 @@ const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, colo
 sunSprite.scale.setScalar(18); scene.add(sunSprite);
 const sunDisc = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, fog: false, depthWrite: false })); sunDisc.scale.setScalar(5); scene.add(sunDisc);
 
-{ // water tower "JAZZYVILLE" on a hill, a red barn, a white church
+{ // water tower "PINKYTOWN" on a hill, a red barn, a white church
   const g = new THREE.Group(); g.position.set(60, 0, -34); scene.add(g);
   for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) tube(V3(a * 1.6, 0, b * 1.6), V3(a * .9, 6, b * .9), .12, M(0x9aa7b5, { metalness: .4 }), g);
   mesh(G.cyl, M(0xe9eef3, { metalness: .3, roughness: .5 }), 0, 7.4, 0, g, 2.6, 3, 2.6);
   mesh(G.cone, M(0xd94c43), 0, 9.5, 0, g, 2.8, 1.3, 2.8);
-  const lbl = mesh(new THREE.CylinderGeometry(2.62, 2.62, 1.1, 40, 1, true, -Math.PI * .45, Math.PI * .9), new THREE.MeshStandardMaterial({ map: signTex('JAZZYVILLE', '#e9eef3', '#d0312d', 1024, 160, 120, '#e9eef3'), transparent: true }), 0, 7.5, 0, g);
+  const lbl = mesh(new THREE.CylinderGeometry(2.62, 2.62, 1.1, 40, 1, true, -Math.PI * .45, Math.PI * .9), new THREE.MeshStandardMaterial({ map: signTex('PINKYTOWN', '#e9eef3', '#e2407f', 1024, 160, 120, '#e9eef3'), transparent: true }), 0, 7.5, 0, g);
   lbl.castShadow = false;
   const b = new THREE.Group(); b.position.set(102, 0, -36); b.rotation.y = -.3; scene.add(b);
   mesh(G.box, M(0xc4372f), 0, 2.2, 0, b, 7, 4.4, 5);
@@ -592,6 +614,11 @@ const school = {};
 instanced(G.box, M(0xffffff, { roughness: .6 }), pickets);
 instanced(G.sph, M(0xffffff, { roughness: .6 }), flowers, false);
 instanced(G.sphLo, M(0x4ea24f), bushes);
+
+// everything built above goes in one group, shown only on the school course
+const townG = new THREE.Group();
+scene.children.filter(c => !preTown.has(c)).forEach(c => townG.add(c));
+scene.add(townG, sunSprite, sunDisc); clouds.forEach(c => scene.add(c));
 
 // ───────────────────────── a bike ─────────────────────────
 // in bike space: x forward, y up, z to the rider's right (towards the camera when riding along +x)
@@ -877,6 +904,243 @@ function makeCone(color, { chips = false, sprinkles = false, scoops = 1 } = {}) 
   return g;
 }
 
+// ───────────────────────── the magical park and the unicorn ranch (second course) ─────────────────────────
+const FALLS_X = 70, RANCH_X = 170;
+const bumpF = (x, c, w) => { const d = (x - c) / w; return Math.abs(d) < 1 ? Math.cos(d * Math.PI / 2) ** 2 : 0; };
+const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// the height of the park path: two little bumps, one big hill, one more bump; the bridge arches over the stream
+const pathH = x => .7 * bumpF(x, 22, 9) + .9 * bumpF(x, 42, 9) + 4.2 * bumpF(x, 110, 24) + .7 * bumpF(x, 147, 8);
+const bridgeH = x => .4 * bumpF(x, FALLS_X, 2.1);
+const parkY = x => pathH(x) + bridgeH(x);
+const PADDOCK = { x0: RANCH_X - 5, x1: RANCH_X + 23, z0: -17.5, z1: -6.2 };
+function parkH(x, z) {
+  let h = pathH(x) * Math.exp(-(Math.max(0, Math.abs(z) - 3) ** 2) / 30);
+  if (z < 0) h += sstep(9, 30, -z) * (3 + 2 * Math.sin(x * .07) + 1.2 * Math.sin(x * .19 + 2)) + sstep(4, 9, -z) * .35 * Math.sin(x * .3) * Math.sin(z * .5);
+  if (x > PADDOCK.x0 - 3 && x < PADDOCK.x1 + 3 && z > PADDOCK.z0 - 2) h *= .15; // the paddock is flat
+  const pd = Math.hypot(x - FALLS_X, z + 8.3); // the pond, and the stream under the bridge
+  const carve = Math.max(sstep(3.9, 3.0, pd), z > -8.5 ? sstep(1.8, 1.15, Math.abs(x - FALLS_X)) : 0);
+  return lerp(h, -.6, carve);
+}
+const fallTex = canvasTex(64, 256, (g, w, h) => {
+  g.fillStyle = 'rgba(200,240,255,.75)'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${rand(.4, .95)})`; g.fillRect(rand(0, w), rand(0, h), rand(1.5, 4), rand(20, 70)); }
+});
+fallTex.wrapS = fallTex.wrapT = THREE.RepeatWrapping;
+const streamTex = canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = '#62c3f5'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(255,255,255,${rand(.25, .6)})`; g.lineWidth = rand(1, 3); g.beginPath(); const x = rand(0, w), y = rand(0, h); g.moveTo(x, y); g.quadraticCurveTo(x + 6, y + 8, x, y + 18); g.stroke(); }
+});
+streamTex.wrapS = streamTex.wrapT = THREE.RepeatWrapping;
+const RAINBOW = [0xff5a6e, 0xffa24a, 0xffe14d, 0x6fd66f, 0x5ab8ff, 0xa97bff];
+const MANES = [[0xff8fc7, 0xb98cff, 0x7ad7ff], [0xff6b8b, 0xffb347, 0xffe066], [0x9b7bff, 0x7ad7ff, 0x7fd67f], [0xffb3e0, 0xffffff, 0xff8fc7], [0x7fd67f, 0xffe066, 0x6ec6ff]];
+
+// a unicorn on four legs (the ranch unicorns; Rosy rides a bike)
+function makeHorse(coat, mane, s = 1) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); g.scale.setScalar(s);
+  const cm = M(coat, { roughness: .55 }), hoof = M(0xffd54f, { metalness: .4, roughness: .35 });
+  mesh(G.sph, cm, 0, 1.05, 0, body, .62, .38, .33);
+  tube(V3(.42, 1.12, 0), V3(.68, 1.62, 0), .17, cm, body);
+  const head = new THREE.Group(); head.position.set(.76, 1.7, 0); body.add(head);
+  mesh(G.sph, cm, 0, 0, 0, head, .24, .2, .18);
+  mesh(G.sph, cm, .2, -.08, 0, head, .18, .13, .14);
+  mesh(G.sph, M(0xffc6dc, { roughness: .6 }), .32, -.1, 0, head, .08, .09, .11);
+  for (const sd of [1, -1]) {
+    eye(head, .04, .05, sd * .15, .065, true);
+    const e = mesh(G.cone, cm, -.07, .2, sd * .09, head, .05, .15, .04); e.rotation.x = sd * -.25;
+  }
+  const horn = mesh(G.cone, M(0xffd54f, { metalness: .5, roughness: .25, emissive: 0xffb300, emissiveIntensity: .2 }), .08, .32, 0, head, .05, .42, .05); horn.rotation.z = -.5;
+  for (let i = 0; i < 7; i++) { const k = i / 6; mesh(G.sph, M(mane[i % mane.length], { roughness: .6 }), lerp(.58, .26, k) - .04, lerp(1.86, 1.22, k), 0, body, .12, .12, .1); }
+  mesh(G.sph, M(mane[0], { roughness: .6 }), .02, .16, 0, head, .1);
+  const tail = new THREE.Group(); tail.position.set(-.6, 1.15, 0); body.add(tail);
+  [[-.05, 0, .12], [-.2, -.12, .12], [-.3, -.28, .11], [-.35, -.44, .1], [-.36, -.58, .08]].forEach(([x, y, r], i) => mesh(G.sph, M(mane[i % mane.length], { roughness: .6 }), x, y, 0, tail, r));
+  const legs = [[.36, .17], [.36, -.17], [-.36, .17], [-.36, -.17]].map(([x, z]) => {
+    const p = new THREE.Group(); p.position.set(x, .95, z); body.add(p);
+    mesh(G.cyl, cm, 0, -.42, 0, p, .075, .84, .075); mesh(G.cyl, hoof, 0, -.87, 0, p, .09, .1, .09);
+    return p;
+  });
+  g.userData = { body, head, legs, tail };
+  return g;
+}
+function makeFish() {
+  const g = new THREE.Group(), m = M(0xff8fb1, { roughness: .4 });
+  mesh(G.sph, m, 0, 0, 0, g, .22, .12, .08);
+  const t = mesh(G.cone, m, -.26, 0, 0, g, .1, .16, .03); t.rotation.z = Math.PI / 2;
+  for (const sd of [1, -1]) mesh(G.sph, M(0x111111), .12, .03, sd * .07, g, .025);
+  return g;
+}
+
+let parkG = null, park = null;
+function buildPark() {
+  if (parkG) return;
+  const P = parkG = new THREE.Group(); scene.add(P);
+  const W0 = X0, W1 = X1, Z1 = 30, T0 = -110, T1 = 300, TZ0 = -110;
+  // the ground, out to the horizon: rolling hills, carved for the pond and the stream
+  const geo = new THREE.PlaneGeometry(T1 - T0, Z1 - TZ0, T1 - T0, (Z1 - TZ0) / 2); geo.rotateX(-Math.PI / 2); geo.translate((T0 + T1) / 2, 0, (TZ0 + Z1) / 2);
+  const pos = geo.attributes.position, cols = [], c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i), h = parkH(x, z); pos.setY(i, h);
+    const n = Math.sin(x * .37 + z * .21) * .5 + Math.sin(x * .11 - z * .43) * .5;
+    if (h < -.3) c.set(0x8fd0e8); else c.setHSL(.27 + n * .03, .58, .55 + n * .05 + Math.min(h, 6) * .008);
+    cols.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+  const ground = mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), 0, 0, 0, P); ground.castShadow = false;
+  // the path, a soft pink ribbon over the hills (the bridge takes over at the stream)
+  const pv = [], pi = [];
+  for (let x = W0; x <= W1; x++) { const y = pathH(x) + .04; pv.push(x, y, -2.3, x, y, 2.3); }
+  for (let i = 0; i < W1 - W0; i++) { const x = W0 + i; if (Math.abs(x + .5 - FALLS_X) < 2.2) continue; const a = i * 2; pi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const pgeo = new THREE.BufferGeometry(); pgeo.setAttribute('position', new THREE.Float32BufferAttribute(pv, 3)); pgeo.setIndex(pi); pgeo.computeVertexNormals();
+  mesh(pgeo, M(0xf7d5cf, { roughness: .95 }), 0, 0, 0, P).castShadow = false;
+  const pebbles = [];
+  for (let x = W0; x < W1; x += .55) for (const sd of [-1, 1]) if (Math.abs(x - FALLS_X) > 2.4) pebbles.push([x, pathH(x) + .05, sd * 2.35, .09, .06, .09, 0, [0xffffff, 0xffd6e8, 0xe8dcff][Math.random() * 3 | 0]]);
+  instanced(G.sphLo, M(0xffffff, { roughness: .6 }), pebbles, false, P);
+
+  // pond, stream and waterfall
+  const water = new THREE.MeshStandardMaterial({ color: 0x7fd3ff, map: streamTex, roughness: .1, metalness: .1, emissive: 0x2a8fc0, emissiveIntensity: .15 });
+  const pond = mesh(new THREE.CircleGeometry(3.7, 40), water, FALLS_X, -.18, -8.3, P); pond.rotation.x = -Math.PI / 2; pond.castShadow = false;
+  const stream = mesh(new THREE.PlaneGeometry(2.6, Z1 + 6), water.clone(), FALLS_X, -.2, (Z1 - 6) / 2, P); stream.rotation.x = -Math.PI / 2; stream.castShadow = false;
+  stream.material.map = streamTex.clone(); stream.material.map.repeat.set(1, 12); stream.material.map.needsUpdate = true;
+  const rock = M(0xb9a8dc, { roughness: .9 }), top = M(0x8fdc7a, { roughness: .9 });
+  mesh(G.rbox, rock, FALLS_X, 3.6, -14.3, P, 11, 7.8, 5.6); mesh(G.rbox, top, FALLS_X, 7.55, -14.3, P, 11.4, .5, 5.9);
+  mesh(G.rbox, rock, FALLS_X - 7.2, 2.2, -13.6, P, 5.4, 5, 5); mesh(G.rbox, top, FALLS_X - 7.2, 4.75, -13.6, P, 5.7, .45, 5.3);
+  mesh(G.rbox, rock, FALLS_X + 7.4, 2.8, -13.8, P, 5.6, 6, 5); mesh(G.rbox, top, FALLS_X + 7.4, 5.85, -13.8, P, 5.9, .45, 5.3);
+  for (let i = 0; i < 9; i++) mesh(G.sphLo, rock, FALLS_X + rand(-5.5, 5.5), rand(0, .4), rand(-12, -11.3), P, rand(.5, 1), rand(.4, .8), rand(.5, .8));
+  const fallMat = new THREE.MeshBasicMaterial({ map: fallTex, transparent: true, depthWrite: false, color: 0xeefaff });
+  const fall = mesh(new THREE.PlaneGeometry(3, 7.6), fallMat, FALLS_X, 3.7, -11.42, P); fall.castShadow = false;
+  const fallTex2 = fallTex.clone(); fallTex2.needsUpdate = true; fallTex2.repeat.set(1.3, .8);
+  const fall2 = mesh(new THREE.PlaneGeometry(3.5, 7.6), new THREE.MeshBasicMaterial({ map: fallTex2, transparent: true, depthWrite: false, opacity: .55 }), FALLS_X, 3.7, -11.3, P); fall2.castShadow = false;
+  const foam = []; for (let i = 0; i < 6; i++) foam.push(mesh(G.sphLo, M(0xffffff, { roughness: .4 }), FALLS_X - 1.5 + i * .6, -.05, -10.9 + rand(-.2, .3), P, .45));
+  const fish = makeFish(); fish.visible = false; P.add(fish);
+  const rainbow = new THREE.Group(); rainbow.position.set(FALLS_X, -.3, -10.6); P.add(rainbow);
+  RAINBOW.forEach((col, i) => { const r = mesh(new THREE.TorusGeometry(4.6 - i * .26, .13, 8, 60, Math.PI), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0 }), 0, 0, 0, rainbow); r.castShadow = false; });
+  // the little bridge
+  const wood = [M(0xd29a66, { roughness: .8 }), M(0xc08552, { roughness: .8 })], rail = M(0xffffff, { roughness: .5 });
+  for (let i = 0; i < 12; i++) {
+    const x = FALLS_X - 2.05 + i * .37, y = bridgeH(x), sl = (bridgeH(x + .05) - bridgeH(x - .05)) / .1;
+    const pl = mesh(G.box, wood[i % 2], x, y - .05, 0, P, .36, .1, 5.2); pl.rotation.z = Math.atan(sl);
+  }
+  for (const sd of [-1, 1]) {
+    const tops = [];
+    for (let i = 0; i < 5; i++) { const x = FALLS_X - 1.9 + i * .95, y = bridgeH(x); mesh(G.box, rail, x, y + .3, sd * 2.5, P, .1, .62, .1); tops.push(V3(x, y + .62, sd * 2.5)); }
+    for (let i = 0; i < 4; i++) tube(tops[i], tops[i + 1], .05, M(0xff8fc7, { roughness: .5 }), P);
+  }
+
+  // magical trees, giant mushrooms and flowers
+  const canopies = [0xffb7d5, 0xd0b3ff, 0x9fe3c8, 0xffd59e, 0x7fcf6e, 0xb6e88a, 0xff9ec4];
+  function puffTree(x, z, s, y = parkH(x, z) - .1) {
+    const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); P.add(g);
+    mesh(G.cyl8, M(0x9b6b4f), 0, .8, 0, g, .17, 1.6, .17);
+    const cm = M(canopies[Math.random() * canopies.length | 0], { roughness: .7 });
+    mesh(G.sph, cm, 0, 2.2, 0, g, 1.1, .95, 1.1); mesh(G.sph, cm, .6, 1.95, .3, g, .7); mesh(G.sph, cm, -.55, 2, -.2, g, .75); mesh(G.sph, cm, .1, 2.75, .1, g, .65);
+    if (Math.random() < .5) for (let i = 0; i < 5; i++) mesh(G.sph, M(0xffffff, { emissive: 0xffffff, emissiveIntensity: .2 }), rand(-.9, .9), rand(1.7, 2.9), rand(.5, 1), g, .08);
+  }
+  function mushroom(x, z, s) {
+    const g = new THREE.Group(); g.position.set(x, parkH(x, z), z); g.scale.setScalar(s); P.add(g);
+    mesh(G.cyl, M(0xfff6e8), 0, .4, 0, g, .14, .8, .14);
+    mesh(new THREE.SphereGeometry(.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), M([0xff5d7a, 0xb98cff, 0xff9ec4][Math.random() * 3 | 0], { roughness: .5 }), 0, .75, 0, g, 1, .75, 1);
+    for (let i = 0; i < 5; i++) { const a = i * 1.26, e = .7; mesh(G.sph, M(0xffffff), Math.cos(a) * Math.sin(e) * .5, .75 + Math.cos(e) * .37, Math.sin(a) * Math.sin(e) * .5, g, .07); }
+  }
+  function bigFlower(x, z, s) {
+    const g = new THREE.Group(); g.position.set(x, parkH(x, z), z); g.scale.setScalar(s); P.add(g);
+    mesh(G.cyl8, M(0x5cb85c), 0, .6, 0, g, .04, 1.2, .04);
+    const head = new THREE.Group(); head.position.y = 1.2; head.rotation.x = .5; g.add(head);
+    const pc = M([0xff8fc7, 0xffe066, 0xb98cff, 0x7ad7ff, 0xffffff][Math.random() * 5 | 0], { roughness: .6 });
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; mesh(G.sph, pc, Math.cos(a) * .17, 0, Math.sin(a) * .17, head, .12, .04, .12); }
+    mesh(G.sph, M(0xffb02e), 0, .03, 0, head, .08, .05, .08);
+  }
+  const busy = (x, z) => (Math.abs(x - FALLS_X) < 10 && z > -19) || (x > PADDOCK.x0 - 4 && x < PADDOCK.x1 + 6 && z > -27) || (Math.abs(x - 3) < 3 && z > -6);
+  for (let x = W0; x < W1; x += rand(2.5, 5)) { const z = rand(-24, -6); if (!busy(x, z)) puffTree(x, z, rand(.9, 1.4)); }
+  for (let x = W0; x < W1; x += rand(5, 9)) { const z = rand(-5.2, -3.4); if (!busy(x, z)) (Math.random() < .5 ? mushroom : bigFlower)(x, z, rand(.9, 1.5)); }
+  for (let x = W0; x < W1; x += rand(6, 10)) { const z = rand(4.5, 7); if (Math.abs(x - FALLS_X) > 3) mushroom(x, z, rand(.5, .8)); }
+  for (const [x, z, y] of [[FALLS_X - 3.6, -14.8, 7.7], [FALLS_X + 3.4, -15.2, 7.7], [FALLS_X - 7.6, -14, 4.9], [FALLS_X + 8, -14.5, 6]]) puffTree(x, z, .9, y); // on the cliff tops
+  const flw = [];
+  for (let x = W0; x < W1; x += rand(.2, .5)) for (const z of [rand(-3.2, -2.6), rand(2.6, 3.4), ...(Math.random() < .35 ? [rand(3.8, 6)] : [])]) if (Math.abs(x - FALLS_X) > 2.6) flw.push([x, parkH(x, z) + .12, z, .09, .09, .09, 0, [0xff6b8b, 0xffd23f, 0xffffff, 0xb57bff, 0x6ec6ff, 0xff9ec4][Math.random() * 6 | 0]]);
+  instanced(G.sph, M(0xffffff, { roughness: .6 }), flw, false, P);
+  // far away: pastel mountains with snowy tops, and a rainbow in the sky
+  for (let x = W0 - 40; x < W1 + 60; x += rand(26, 40)) {
+    const r = rand(16, 24), h = rand(11, 17), z = rand(-100, -85), col = [0xc9b6f2, 0xf5b8d6, 0xa9d8f0][Math.random() * 3 | 0];
+    mesh(G.cone, M(col, { roughness: 1 }), x, h / 2 - 2, z, P, r, h, r).castShadow = false;
+    mesh(G.cone, M(0xffffff, { roughness: 1 }), x, h - 2 - h * .12, z, P, r * .25, h * .25, r * .25).castShadow = false;
+  }
+  const skyBow = new THREE.Group(); skyBow.position.set(RANCH_X + 8, -6, -105); P.add(skyBow);
+  RAINBOW.forEach((col, i) => mesh(new THREE.TorusGeometry(55 - i * 1.6, .8, 6, 80, Math.PI), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .4, fog: false, depthWrite: false }), 0, 0, 0, skyBow).castShadow = false);
+  // park sign at the start
+  { const g = new THREE.Group(); g.position.set(3, 0, -3.6); P.add(g);
+    for (const sd of [-1, 1]) mesh(G.cyl8, M(0xffffff), sd * 1.6, 1, 0, g, .1, 2, .1);
+    mesh(G.rbox, M(0xff8fc7), 0, 2.05, 0, g, 3.8, 1, .14);
+    mesh(new THREE.PlaneGeometry(3.5, .8), new THREE.MeshBasicMaterial({ map: signTex('PINKYTOWN PARK', '#ff8fc7', '#fff', 512, 120, 58) }), 0, 2.05, .075, g).castShadow = false;
+    for (let i = 0; i < 3; i++) { const b = mesh(G.sph, M([0xff5d7a, 0xffe066, 0x7ad7ff][i], { roughness: .3 }), -1.6 + (i - 1) * .3, 3.1 + i * .15, 0, g, .28, .34, .28); tube(V3(-1.6, 2.1, 0), b.position, .01, M(0xffffff), g); }
+  }
+
+  // the unicorn ranch: a white paddock, a pink barn, hay, and lots of unicorns
+  const posts = [], rails = [];
+  const fenceLine = (x0, z0, x1, z1) => {
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 2), ang = -Math.atan2(z1 - z0, x1 - x0);
+    for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n), z = lerp(z0, z1, i / n); posts.push([x, parkH(x, z) + .6, z, .16, 1.2, .16]); }
+    for (let i = 0; i < n; i++) { const x = lerp(x0, x1, (i + .5) / n), z = lerp(z0, z1, (i + .5) / n), y = parkH(x, z); for (const ry of [.5, .95]) rails.push([x, y + ry, z, L / n + .1, .1, .06, ang]); }
+  };
+  const f = { x0: PADDOCK.x0 - .8, x1: PADDOCK.x1 + .8, z0: PADDOCK.z0 - .8, z1: PADDOCK.z1 + 1.6 };
+  fenceLine(f.x0, f.z1, f.x1, f.z1); fenceLine(f.x0, f.z0, f.x1, f.z0); fenceLine(f.x0, f.z0, f.x0, f.z1); fenceLine(f.x1, f.z0, f.x1, f.z1);
+  instanced(G.box, M(0xffffff, { roughness: .6 }), posts, true, P); instanced(G.box, M(0xffffff, { roughness: .6 }), rails, true, P);
+  { const g = new THREE.Group(); g.position.set(RANCH_X - 4.6, 0, -3.5); P.add(g);
+    for (const sd of [-1, 1]) mesh(G.cyl8, M(0x9b6b4f), sd * 1.7, 1.2, 0, g, .1, 2.4, .1);
+    mesh(G.rbox, M(0xffffff), 0, 2.2, 0, g, 4, 1, .14);
+    mesh(new THREE.PlaneGeometry(3.7, .8), new THREE.MeshBasicMaterial({ map: signTex('UNICORN RANCH', '#ffffff', '#e2407f', 512, 120, 60, '#ff8fc7') }), 0, 2.2, .075, g).castShadow = false;
+    mesh(G.cone, M(0xffd54f, { metalness: .5, roughness: .3 }), 0, 3.05, 0, g, .12, .7, .12);
+  }
+  { const g = new THREE.Group(); g.position.set(RANCH_X + 19, 0, -24); P.add(g);
+    const pink = M(0xff8fb8, { roughness: .8 }), white = M(0xffffff, { roughness: .6 });
+    mesh(G.box, pink, 0, 2.6, 0, g, 9, 5.2, 7);
+    const tri = new THREE.Shape(); tri.moveTo(-4.9, 0); tri.lineTo(-3.6, 2); tri.lineTo(0, 3.4); tri.lineTo(3.6, 2); tri.lineTo(4.9, 0); tri.closePath();
+    mesh(new THREE.ExtrudeGeometry(tri, { depth: 7.4, bevelEnabled: false }), M(0x9b7bd8, { roughness: .8 }), 0, 5.2, -3.7, g);
+    mesh(G.box, white, 0, 1.6, 3.52, g, 3.4, 3.2, .06); mesh(G.box, pink, 0, 1.6, 3.56, g, 3, 2.9, .05);
+    for (const sd of [-1, 1]) { const b = mesh(G.box, white, 0, 1.6, 3.6, g, 4.1, .16, .05); b.rotation.z = sd * .76; }
+    mesh(G.box, white, 0, 4.3, 3.52, g, 1.4, 1.1, .06);
+    const ht = mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: heartTex, transparent: true }), 0, 6.6, 3.72, g); ht.castShadow = false;
+    for (let i = 0; i < 4; i++) { const h = mesh(G.cyl, M(0xf2cf63, { roughness: 1 }), -6.5 + (i % 2) * 1.3, .45 + (i > 1 ? .9 : 0), 4.5 - (i > 1 ? .3 : 0), g, .45, 1.1, .45); h.rotation.x = Math.PI / 2; }
+  }
+  mesh(G.box, M(0x9b6b4f), RANCH_X + 8, .3, -15.5, P, 2.4, .6, .8); mesh(G.box, M(0x7fd3ff, { roughness: .1 }), RANCH_X + 8, .58, -15.5, P, 2.2, .05, .6);
+  const coats = [0xffffff, 0xffd6ea, 0xe3d4ff, 0xd2f5e6, 0xd8ecff, 0xffe6c9, 0xfff3b5, 0xffffff, 0xffd6ea];
+  const herd = coats.map((col, i) => {
+    const s = i === coats.length - 1 ? .75 : rand(1.15, 1.3); // the last one is a baby
+    const g = makeHorse(col, MANES[i % MANES.length], s); P.add(g);
+    const u = { g, s, x: 0, z: 0, tx: 0, tz: 0, ph: rand(0, 6), state: 'walk', t: 0, hop: 0, rear: 0, pitch: s < .7 ? 1.5 : rand(.85, 1.15), yaw: 0, greet: null };
+    return u;
+  });
+  const pickSpot = u => { u.tx = rand(PADDOCK.x0 + 1, PADDOCK.x1 - 1); u.tz = rand(PADDOCK.z0 + 1, PADDOCK.z1 - .5); };
+  park = {
+    fall, fish, rainbow, foam, herd, stream, pond,
+    reset() {
+      herd.forEach(u => { u.x = rand(PADDOCK.x0 + 1, PADDOCK.x1 - 1); u.z = rand(PADDOCK.z0 + 1, PADDOCK.z1 - .5); pickSpot(u); u.greet = null; u.state = 'walk'; u.hop = u.rear = 0; });
+      rainbow.children.forEach(r => r.material.opacity = 0); fish.visible = false;
+    },
+    update(t, dt) {
+      fallTex.offset.y += dt * 1.1; fallTex2.offset.y += dt * .8; streamTex.offset.y -= dt * .15; stream.material.map.offset.y -= dt * .5;
+      foam.forEach((m, i) => m.scale.setScalar(.4 + Math.sin(t * 6 + i * 1.7) * .1));
+      herd.forEach(u => {
+        if (u.greet) { u.tx = u.greet[0]; u.tz = u.greet[1]; }
+        const dx = u.tx - u.x, dz = u.tz - u.z, d = Math.hypot(dx, dz);
+        let v = 0, face = u.yaw;
+        if (u.state === 'graze') { u.t -= dt; if (u.t <= 0) { u.state = 'walk'; pickSpot(u); } }
+        else if (d > .25) { v = u.greet ? 2.6 : 1.1; const k = Math.min(d, v * dt) / d; u.x += dx * k; u.z += dz * k; u.yaw = face = Math.atan2(-dz, dx); }
+        else if (u.greet) face = -Math.PI / 2; // at the fence: look at the riders
+        else { u.state = 'graze'; u.t = rand(2, 5); }
+        u.g.rotation.y = lerpAngle(u.g.rotation.y, face, Math.min(1, dt * 5));
+        u.ph += dt * (v * 5.5 / u.s);
+        const sw = Math.min(1, v) * .5, ud = u.g.userData;
+        ud.legs.forEach((l, i) => l.rotation.z = Math.sin(u.ph + (i === 0 || i === 3 ? 0 : Math.PI)) * sw);
+        ud.body.position.y = Math.abs(Math.sin(u.ph)) * .06 * Math.min(1, v);
+        ud.body.rotation.z = u.rear;
+        ud.head.rotation.z = u.state === 'graze' ? -1.0 + Math.sin(t * 3 + u.ph) * .08 : Math.sin(t * 2 + u.ph) * .05;
+        ud.tail.rotation.y = Math.sin(t * 3 + u.ph) * .25;
+        u.g.position.set(u.x, parkH(u.x, u.z) + u.hop, u.z);
+      });
+    },
+  };
+  park.reset();
+}
+function lerpAngle(a, b, k) { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; }
+
 // ───────────────────────── input: taps on 3D things, and holding to pedal ─────────────────────────
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 let targets = []; // { obj, fn, id }
@@ -936,29 +1200,51 @@ function snapCam() { cam.look.copy(cam.wantLook); cam.pos.copy(cam.wantPos); }
 let dyn = new THREE.Group(); scene.add(dyn);
 let joey, uni, friend, cat, catSaved = false;
 let speed = 0, goalX = null, goalRes = null, rideCam = true, friendRiding = false, idleT = 0;
-const track = $('#track'), STOPS = [{ x: CAT_X, icon: 'cat' }, { x: ICE_X, icon: 'ice' }, { x: FRIEND_X, icon: 'friend' }, { x: SCHOOL_X, icon: 'school' }];
+const track = $('#track');
+let course = 'school', STOPS = [], END_X = SCHOOL_X, hill = {};
 const ICONS = {
   cat: '<svg viewBox="0 0 40 40"><path d="M8 34V14l5-8 4 8h6l4-8 5 8v20z" fill="#f4a340"/><circle cx="15" cy="21" r="2.6" fill="#222"/><circle cx="25" cy="21" r="2.6" fill="#222"/><path d="M17 27q3 3 6 0" stroke="#222" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
   ice: '<svg viewBox="0 0 40 40"><path d="M12 18l8 20 8-20z" fill="#e8a95a"/><circle cx="20" cy="14" r="9" fill="#ffa3c4"/><circle cx="20" cy="5" r="3" fill="#d0312d"/></svg>',
   friend: '<svg viewBox="0 0 40 40"><circle cx="20" cy="22" r="13" fill="#9a7ee0"/><path d="M6 16q14-16 28 0" fill="#ffcf3f"/><path d="M14 10l-2-8 6 6zM26 10l2-8-6 6z" fill="#fff"/><circle cx="15" cy="21" r="2.6" fill="#222"/><circle cx="25" cy="21" r="2.6" fill="#222"/><path d="M15 28q5 4 10 0" stroke="#222" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
   school: '<svg viewBox="0 0 40 40"><path d="M4 18h32v18H4z" fill="#c2342b"/><path d="M2 19L20 8l18 11z" fill="#5b5f6e"/><path d="M16 4h8v8h-8z" fill="#fff"/><path d="M17 26h6v10h-6z" fill="#fff"/></svg>',
+  falls: '<svg viewBox="0 0 40 40"><path d="M5 5h30v9H5z" fill="#b9a8dc"/><path d="M14 13h12v19H14z" fill="#7fd3ff"/><path d="M17 15v15M23 15v15" stroke="#fff" stroke-width="2"/><ellipse cx="20" cy="33" rx="16" ry="5" fill="#62c3f5"/></svg>',
+  ranch: '<svg viewBox="0 0 40 40"><path d="M27 4l-3 11" stroke="#ffc93c" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="20" cy="22" rx="12" ry="11" fill="#f4eaff"/><ellipse cx="29" cy="28" rx="7" ry="5.5" fill="#ffd0e2"/><path d="M10 14q-6 6-2 16q2-8 6-10z" fill="#ff8fc7"/><path d="M12 11q-2 6 2 9q2-5 5-6z" fill="#b98cff"/><circle cx="22" cy="20" r="2.4" fill="#222"/></svg>',
 };
-STOPS.forEach((s, i) => { const d = document.createElement('div'); d.className = 'stop'; d.style.left = ((s.x - START_X) / (SCHOOL_X - START_X) * 100) + '%'; d.innerHTML = ICONS[s.icon]; track.appendChild(d); s.el = d; });
+function setupTrack(stops, end) {
+  STOPS = stops; END_X = end;
+  track.querySelectorAll('.stop').forEach(e => e.remove());
+  STOPS.forEach(s => { const d = document.createElement('div'); d.className = 'stop'; d.style.left = ((s.x - START_X) / (END_X - START_X) * 100) + '%'; d.innerHTML = ICONS[s.icon]; track.appendChild(d); s.el = d; });
+}
+const doneStop = icon => { const s = STOPS.find(s => s.icon === icon); if (s) s.el.classList.add('done'); };
+// the ground under the riders, and its slope (the park has hills; the town is flat)
+const groundY = x => course === 'ranch' ? parkY(x) : 0;
+const slopeAt = x => (groundY(x + .3) - groundY(x - .3)) / .6;
 
-function buildCast() {
+function buildCast(c) {
+  course = c;
   scene.remove(dyn); dyn = new THREE.Group(); scene.add(dyn);
   joey = makeRider('joey', 0xe23b3b); uni = makeRider('uni', 0xff7bc0); friend = makeRider('friend', 0x2f7fe0);
   joey.x = START_X; joey.z = .85; uni.x = START_X + UNI_DX; uni.z = -.85;
-  // the friend waits inside his house; his bike leans on the sidewalk
-  friend.x = FRIEND_X - 3.6; friend.z = -2.75; friend.onBike = false; friend.body.visible = false;
-  cat = makeCat(); cat.position.copy(CAT_SPOT); cat.rotation.y = -Math.PI / 2 + .3; dyn.add(cat);
-  catSaved = false; friendRiding = false; speed = 0;
-  // the friend's house, with a door that opens
-  friendDoor.rotation.y = 0;
-  STOPS.forEach(s => s.el.classList.remove('done'));
+  catSaved = false; speed = 0; hill = {};
+  townG.visible = c === 'school';
+  if (c === 'school') {
+    // Wazzy waits inside his house; his bike leans on the sidewalk
+    friend.x = FRIEND_X - 3.6; friend.z = -2.75; friend.onBike = false; friend.body.visible = false; friendRiding = false;
+    cat = makeCat(); cat.position.copy(CAT_SPOT); cat.rotation.y = -Math.PI / 2 + .3; dyn.add(cat);
+    friendDoor.rotation.y = 0;
+    setupTrack([{ x: CAT_X, icon: 'cat' }, { x: ICE_X, icon: 'ice' }, { x: FRIEND_X, icon: 'friend' }, { x: SCHOOL_X, icon: 'school' }], SCHOOL_X);
+  } else {
+    buildPark(); park.reset();
+    // Wazzy rides along from the start, just behind
+    friend.x = START_X - 2.4; friend.z = 0; friendRiding = true;
+    setupTrack([{ x: FALLS_X, icon: 'falls' }, { x: RANCH_X, icon: 'ranch' }], RANCH_X);
+  }
+  if (parkG) parkG.visible = c === 'ranch';
 }
 function placeRider(r) {
-  r.root.position.set(r.x, 0, r.z);
+  const onPath = r.onBike && Math.abs(r.z) < 2.5;
+  r.root.position.set(r.x, onPath ? groundY(r.x) : 0, r.z);
+  r.root.rotation.z = onPath ? Math.atan(slopeAt(r.x)) : 0;
 }
 
 // ride until Joey reaches x (he slows down by himself just before it)
@@ -967,7 +1253,8 @@ function rideTo(x) { goalX = x; return new Promise(r => goalRes = r); }
 onFrame((t, dt) => {
   if (!joey) return;
   const riding = mode === 'ride' && goalX !== null;
-  let want = riding && held ? 4.3 : 0;
+  // uphill is slow, downhill is fast
+  let want = riding && held ? 4.3 * clamp(1 - slopeAt(joey.x) * 1.8, .45, 1.7) : 0;
   if (FAST && riding) want = 40;
   if (riding) {
     const left = goalX - joey.x;
@@ -976,6 +1263,11 @@ onFrame((t, dt) => {
   }
   speed += (want - speed) * Math.min(1, dt * (want > speed ? 2.2 : 3.5));
   if (speed < .01 && !want) speed = 0;
+  if (course === 'ranch' && riding) {
+    if (!hill.up && joey.x > 90) { hill.up = true; say('hillUp'); }
+    if (!hill.down && joey.x > 111) { hill.down = true; say('hillDown'); SFX.whee(); }
+  }
+  if (course === 'ranch' && park) park.update(t, dt);
   if (riding || speed > 0) {
     const dx = speed * dt; joey.x += dx; joey.wheelA += dx / WR;
     uni.x = joey.x + UNI_DX; uni.wheelA = joey.wheelA + .8;
@@ -987,9 +1279,9 @@ onFrame((t, dt) => {
   [joey, uni, friend].forEach(r => { placeRider(r); poseRider(r, t, dt); });
   if (bellWiggle > 0) { bellWiggle = Math.max(0, bellWiggle - dt * 2); }
   // progress
-  const k = clamp((joey.x - START_X) / (SCHOOL_X - START_X), 0, 1);
+  const k = clamp((joey.x - START_X) / (END_X - START_X), 0, 1);
   track.querySelector('.me').style.left = (k * 100) + '%'; track.querySelector('.fill').style.width = (k * 100) + '%';
-  if (rideCam) frame(V3(joey.x + 1.6, 1.3, -.4), 12.5, .24, 10.5);
+  if (rideCam) frame(V3(joey.x + 1.6, 1.3 + groundY(joey.x + 1.6) * .85, -.4), 12.5, .24, 10.5);
 });
 
 async function chooseHelmet(r, designs, line, doneLine, idPrefix) {
@@ -1028,7 +1320,7 @@ async function chooseHelmet(r, designs, line, doneLine, idPrefix) {
 async function catStop() {
   rideCam = false;
   frame(V3(CAT_X + .8, 2.1, -1.2), 9, .14, 8.5);
-  STOPS[0].el.classList.add('done');
+  doneStop('cat');
   const meowing = setInterval(() => SFX.meow(), 3200); SFX.meow();
   const wig = onFrame(t => { cat.userData.tail.rotation.x = Math.sin(t * 6) * .3; cat.userData.head.rotation.z = Math.sin(t * 3) * .1; });
   const ring = glowRing(cat, .25, .55);
@@ -1062,7 +1354,7 @@ async function catStop() {
 
 async function iceStop() {
   rideCam = false;
-  STOPS[1].el.classList.add('done');
+  doneStop('ice');
   frame(V3(ICE_X + 1, 2, -.4), 7.4, .12, 6.8);
   const cones = FLAVORS.map((f, i) => {
     const c = makeCone(f.color, { chips: f.chips }); const p = V3(ICE_X - 1.3 + i * 1.3 + 1, 3.3, 1.2);
@@ -1116,7 +1408,7 @@ async function iceStop() {
 
 async function friendStop() {
   rideCam = false;
-  STOPS[2].el.classList.add('done');
+  doneStop('friend');
   const hx = FRIEND_X - 2;
   frame(V3(hx + .4, 1.6, -3.2), 10.5, .18, 9.5);
   await say('friend');
@@ -1180,7 +1472,7 @@ async function friendStop() {
 
 async function schoolEnd() {
   rideCam = false;
-  STOPS[3].el.classList.add('done');
+  doneStop('school');
   frame(V3(SCHOOL_X + 3, 3.2, -5), 17, .16, 19);
   SFX.schoolBell();
   const swing = onFrame(t => school.bell.rotation.z = Math.sin(t * 9) * .45);
@@ -1190,35 +1482,108 @@ async function schoolEnd() {
   await say('yay');
   setTimeout(() => offFrame(swing), 2500);
   await sleep(1500); offFrame(hop); joey.bounce = uni.bounce = friend.bounce = 0;
-  $('#again').classList.remove('hide');
+  showTitle();
 }
 
-async function run() {
-  buildCast();
+// a helmet floats down onto Wazzy's head (he brought his own)
+async function giveHelmet(r, design, line) {
+  placeRider(r); poseRider(r, 0, 0); scene.updateMatrixWorld();
+  const head = V3(); r.head.getWorldPosition(head);
+  frame(V3(head.x + .6, head.y, r.z + .3), 6.5, .12, 6);
+  const h = makeHelmet(design); wearHelmet(r, h);
+  const to = V3(), toQ = new THREE.Quaternion(); h.getWorldPosition(to); h.getWorldQuaternion(toQ);
+  scene.attach(h); const from = to.clone().add(V3(0, 1.6, 0)); h.position.copy(from);
+  await sleep(500); SFX.pop();
+  await tween(.8, k => { h.position.lerpVectors(from, to, k); }, E.out);
+  wearHelmet(r, h); SFX.click(); burst(to.clone().add(V3(0, .3, 0)), { n: 14 }); SFX.sparkle();
+  await tween(.4, k => r.bounce = Math.sin(k * Math.PI) * .12);
+  await say(line);
+}
+
+async function fallsStop() {
+  rideCam = false; doneStop('falls');
+  frame(V3(FALLS_X + .8, 3, -5.2), 13.5, .1, 13.5);
+  await say('falls');
+  const ring = glowRing(park.fall, -2.8, 1.8);
+  await waitTap([{ obj: park.fall, id: 'falls', r: 2.6 }], 'fallsHint');
+  ring();
+  // splash, a fish jumps, and a rainbow appears over the water
+  SFX.splash();
+  burst(V3(FALLS_X, .3, -10.4), { n: 30, tex: glowTex, colors: [0xffffff, 0xbfeaff, 0x7fd3ff], size: .35, up: 4, speed: 2.5, grav: -7 });
+  const f = park.fish; f.visible = true;
+  tween(1.1, k => { f.position.set(FALLS_X + lerp(1.4, -1.6, k), -.2 + Math.sin(k * Math.PI) * 2.4, -7.6); f.rotation.z = lerp(.9, -.9, k); }, E.lin).then(() => { f.visible = false; SFX.splash(); burst(V3(FALLS_X - 1.6, 0, -7.6), { n: 14, tex: glowTex, colors: [0xffffff, 0x7fd3ff], size: .25, up: 3, speed: 1.5, grav: -7 }); });
+  await sleep(500); SFX.chime(); SFX.sparkle();
+  await tween(1.4, k => park.rainbow.children.forEach((r, i) => r.material.opacity = clamp(k * 1.6 - i * .1, 0, .8)));
+  burst(V3(FALLS_X, 4.3, -10.6), { n: 24, colors: [0xffe066, 0xffffff, 0xff9ec7, 0x9fe3ff], size: .4, up: 1.5, speed: 3 });
+  await say('rainbow');
+  await say('onward');
+  rideCam = true;
+}
+
+async function ranchEnd() {
+  rideCam = false; doneStop('ranch');
+  frame(V3(RANCH_X + 4, 2, -5.5), 14.5, .2, 19);
+  // the unicorns come running to the fence to meet Rosy
+  park.herd.forEach((u, i) => { u.greet = [RANCH_X - 2.5 + i * 2.1 + rand(-.2, .2), PADDOCK.z1 - .3 - (i % 2) * 1.8]; u.state = 'walk'; });
+  SFX.neigh(1); setTimeout(() => SFX.neigh(1.25), 400);
+  await sleep(1200);
+  await say('ranch');
+  // tap the unicorns: each one hops up, neighs and sparkles
+  let taps = 0, done;
+  const finished = new Promise(r => done = r);
+  let hintT = setTimeout(function hint() { say('ranchHint'); hintT = setTimeout(hint, 9000); }, 9000);
+  park.herd.forEach((u, i) => addTarget(u.g, async () => {
+    if (u.hop > 0) return;
+    clearTimeout(hintT); hintT = setTimeout(function hint() { say('ranchHint'); hintT = setTimeout(hint, 9000); }, 9000);
+    SFX.neigh(u.pitch);
+    const p = u.g.position.clone(); p.y += 1.8 * u.s;
+    burst(p, { n: 16, colors: [0xffe066, 0xffffff, 0xff9ec7, 0xb98cff], size: .3 });
+    burst(p, { n: 6, tex: heartTex, colors: [0xffffff], size: .3, up: 2.5, speed: .8 });
+    uni.bounce = 0; tween(.5, k => uni.bounce = Math.sin(k * Math.PI) * .14);
+    await tween(.7, k => { u.hop = Math.sin(k * Math.PI) * .8 * u.s; u.rear = Math.sin(k * Math.PI) * .45; });
+    u.hop = u.rear = 0;
+    if (++taps === 5) done();
+  }, 'u' + i, 1.2));
+  await finished;
+  clearTimeout(hintT); clearTargets();
+  // everyone celebrates
+  SFX.yay(); confetti(V3(RANCH_X + 2, 5, -4)); confetti(V3(RANCH_X + 10, 5, -8));
+  park.herd.forEach((u, i) => setTimeout(() => { SFX.neigh(u.pitch); tween(.6, k => { u.hop = Math.sin(k * Math.PI) * .9 * u.s; }).then(() => u.hop = 0); }, i * 160));
+  const hop = onFrame(t => { joey.bounce = Math.abs(Math.sin(t * 6)) * .15; uni.bounce = Math.abs(Math.sin(t * 6 + 1)) * .15; friend.bounce = Math.abs(Math.sin(t * 6 + 2)) * .15; });
+  await say('ranchYay');
+  await sleep(1500); offFrame(hop); joey.bounce = uni.bounce = friend.bounce = 0;
+  showTitle();
+}
+function showTitle() { $('#pedal').style.display = 'none'; $('#bell').style.display = 'none'; track.style.display = 'none'; $('#title').classList.remove('hide'); mode = 'title'; }
+
+async function run(c) {
+  buildCast(c);
   rideCam = false;
   $('#pedal').style.display = 'none'; $('#bell').style.display = 'none'; track.style.display = 'none';
   mode = 'story';
-  frame(V3(START_X + .6, 1.6, 0), 9, .16, 8); snapCam();
-  await say('intro');
+  frame(V3(START_X + (c === 'ranch' ? 0 : .6), 1.6, 0), 9, .16, c === 'ranch' ? 10 : 8); snapCam();
+  await say(c === 'ranch' ? 'intro2' : 'intro');
+  // helmets first, every ride
   await chooseHelmet(joey, HELMETS.joey, 'helmetJoey', 'helmetOn');
   await chooseHelmet(uni, HELMETS.uni, 'helmetUni', 'uniOn');
+  if (c === 'ranch') await giveHelmet(friend, HELMETS.friend, 'wazzyHelmet');
   rideCam = true; track.style.display = 'block';
   $('#pedal').style.display = 'flex'; $('#bell').style.display = 'flex';
   mode = 'ride'; say('go'); pedalBtn.classList.add('hint');
-  for (const [x, fn] of [[CAT_X, catStop], [ICE_X, iceStop], [FRIEND_X, friendStop], [SCHOOL_X, schoolEnd]]) {
+  const stops = c === 'ranch' ? [[FALLS_X, fallsStop], [RANCH_X, ranchEnd]] : [[CAT_X, catStop], [ICE_X, iceStop], [FRIEND_X, friendStop], [SCHOOL_X, schoolEnd]];
+  for (const [x, fn] of stops) {
     mode = 'ride';
     await rideTo(x);
     mode = 'story'; held = false; pedalBtn.style.display = 'none';
     await fn();
-    if (fn !== schoolEnd) { pedalBtn.style.display = 'flex'; mode = 'ride'; }
+    if (x !== stops[stops.length - 1][0]) { pedalBtn.style.display = 'flex'; mode = 'ride'; }
   }
 }
 
-$('#play').addEventListener('click', () => { audioOn(); $('#title').classList.add('hide'); run(); });
-$('#againBtn').addEventListener('click', () => { audioOn(); $('#again').classList.add('hide'); run(); });
+document.querySelectorAll('.course').forEach(b => b.addEventListener('click', () => { if (mode !== 'title') return; audioOn(); $('#title').classList.add('hide'); run(b.dataset.c); }));
 
 // ───────────────────────── frame loop ─────────────────────────
-buildCast();
+buildCast('school');
 frame(V3(START_X + 1, 1.8, -1), 11, .22, 10); snapCam();
 let last = performance.now(), lowQ = false, qT = 0, qN = 0;
 function loop(ms) {
@@ -1242,6 +1607,7 @@ function loop(ms) {
   // the sun and its shadow follow the action
   sun.target.position.copy(cam.look); sun.position.copy(cam.look).add(V3(-7, 16, 9));
   sunSprite.position.set(cam.look.x - 40, 38, -90); sunDisc.position.copy(sunSprite.position);
+  skyDome.position.copy(camera.position);
   renderer.render(scene, camera);
   if (!TEST && !lowQ) { qT += dt; qN++; if (qN === 120 && qT / qN > 1 / 35) { lowQ = true; renderer.setPixelRatio(1); resize(); } }
 }
@@ -1250,5 +1616,5 @@ requestAnimationFrame(loop);
 if (TEST) window.__bike = {
   get mode() { return mode; }, get x() { return joey.x; }, get targets() { return targets.map(t => t.id); },
   tap(id) { const t = targets.find(t => t.id === id); if (t) tapTarget(t); return !!t; },
-  hold(b) { held = b; }, play() { $('#play').click(); }, snap: snapCam,
+  hold(b) { held = b; }, play(c = 'school') { document.querySelector(`.course[data-c="${c}"]`).click(); }, snap: snapCam,
 };

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Joey Rides to School</title>
+<title>Joey's Bike Rides</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -14,7 +14,14 @@
   .ov { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
     transition: opacity .5s; z-index: 5; }
   .ov.hide { opacity: 0; pointer-events: none; }
-  #again { justify-content: flex-end; padding-bottom: max(40px, env(safe-area-inset-bottom)); box-sizing: border-box; }
+  #courses { display: flex; gap: clamp(18px, 5vw, 48px); margin-top: 26px; flex-wrap: wrap; justify-content: center; }
+  .course { border: 0; background: none; cursor: pointer; font-family: inherit; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .course .ic { width: clamp(118px, 22vmin, 160px); height: clamp(118px, 22vmin, 160px); border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 35% 28%, #ffffff 0 14%, #fff1c9 50%, #ffcf5c 100%); box-shadow: 0 10px 0 #c98a14, 0 18px 30px rgba(0,0,0,.3); animation: bob 1.6s ease-in-out infinite; }
+  .course:nth-child(2) .ic { background: radial-gradient(circle at 35% 28%, #ffffff 0 14%, #ffd6ea 50%, #ff8fc7 100%); box-shadow: 0 10px 0 #c2508b, 0 18px 30px rgba(0,0,0,.3); animation-delay: .4s; }
+  .course .ic svg { width: 66%; height: 66%; }
+  .course:active .ic { transform: translateY(6px); }
+  .course b { font-size: clamp(18px, 3vw, 26px); text-shadow: 0 2px 0 #1d3f8f, 0 4px 10px rgba(0,0,0,.4); }
   #title { background: radial-gradient(ellipse at center, rgba(255,255,255,.05), rgba(20,60,110,.35)); }
   .name { font-size: clamp(40px, 9vw, 92px); font-weight: 700; line-height: 1.02; text-align: center; padding: 0 16px;
     color: #fff; -webkit-text-stroke: 0; text-shadow: 0 4px 0 #c2342b, 0 8px 0 #1d3f8f, 0 14px 24px rgba(0,0,0,.35); }
@@ -60,10 +67,12 @@
 </head>
 <body>
 <div id="title" class="ov">
-  <div class="name">Joey Rides<br>to School</div>
-  <button class="big" id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="#fff"/></svg></button>
+  <div class="name">Joey's<br>Bike Rides</div>
+  <div id="courses">
+    <button class="course" data-c="school" aria-label="Ride to school"><span class="ic"><svg viewBox="0 0 40 40"><path d="M4 18h32v18H4z" fill="#c2342b"/><path d="M2 19L20 8l18 11z" fill="#5b5f6e"/><path d="M16 3h8v8h-8z" fill="#fff"/><path d="M17 26h6v10h-6z" fill="#fff"/><path d="M8 22h5v5H8zM27 22h5v5h-5z" fill="#cfeaff"/></svg></span><b>School</b></button>
+    <button class="course" data-c="ranch" aria-label="Ride to the unicorn ranch"><span class="ic"><svg viewBox="0 0 40 40"><path d="M27 4l-3 11" stroke="#ffc93c" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="20" cy="22" rx="12" ry="11" fill="#fff"/><ellipse cx="29" cy="28" rx="7" ry="5.5" fill="#ffd0e2"/><path d="M10 14q-6 6-2 16q2-8 6-10z" fill="#ff8fc7"/><path d="M12 11q-2 6 2 9q2-5 5-6z" fill="#b98cff"/><circle cx="22" cy="20" r="2.4" fill="#222"/><path d="M15 9l1 6 4-3z" fill="#fff"/></svg></span><b>Unicorn Ranch</b></button>
+  </div>
 </div>
-<div id="again" class="ov hide"><button class="big" id="againBtn" aria-label="Again"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" fill="#fff"/></svg></button></div>
 <div id="track"><div class="line"></div><div class="fill"></div><div class="me"></div></div>
 <button id="pedal" aria-label="Pedal"><svg viewBox="0 0 64 64"><circle cx="15" cy="42" r="11" fill="none" stroke="#fff" stroke-width="5"/><circle cx="49" cy="42" r="11" fill="none" stroke="#fff" stroke-width="5"/><path d="M15 42l11-18h16l7 18M26 24l7 18 9-18M22 18h9M40 16h6" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <button id="bell" aria-label="Bell"><svg viewBox="0 0 64 64"><path d="M32 10c-10 0-16 8-16 18v10l-5 7h42l-5-7V28c0-10-6-18-16-18z" fill="#fff"/><circle cx="32" cy="51" r="5" fill="#fff"/><path d="M46 8q6 4 7 11M18 8q-6 4-7 11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg></button>
