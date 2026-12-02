@@ -5,39 +5,44 @@ press and hold the 🏠 button (top left) for a second to come back to it.
 
 ## Joey's Bike Rides (3D): `bike/index.html`
 
-Joey the T-Rex and Rosy the unicorn ride their bikes. The start screen has two pictures
-to choose a ride. Every ride starts with helmets: Joey picks one of three (stars,
-lightning, dino spikes), then Rosy picks one (hearts, sparkles, rainbow; her horn pokes
-out of the top). Hold the big green button (or anywhere on the screen) to pedal; the
-yellow button rings the bell. The bar at the top shows the stops.
+Joey the T-Rex and Rosy the unicorn ride their bikes, and you steer. The start screen has
+two pictures to choose a ride. Every ride starts with helmets: Joey picks one of three
+(racing stripes, lightning, dino spikes), then Rosy (stars, waves, rainbow band; her horn
+pokes out of the top). Helmets and everything else to tap can be tapped as soon as they
+appear; the voice never holds the game up.
 
-**School**, through Pinkytown (picket fences, porches with flags, a water tower, an ice
-cream shop, a red-brick school with a bell tower and a yellow school bus):
+**Driving:** the green arrow goes forward, the red arrow backs up, the two arrows on the left
+steer (keyboard: arrow keys or WASD, space for the bell, C for the camera). Rosy rides
+beside Joey and Wazzy on his other side. A yellow arrow floats ahead pointing at the next
+stop, which glows as a ring of light on the ground; ride into it. The camera button (top
+right) switches between behind Joey, above Joey, and through Joey's eyes. The yellow bell
+rings the bike bell.
+
+**School**, through Pinkytown (houses on both sides of the street, picket fences, a water
+tower, an ice cream parlor, a red-brick school with a bell tower and a school bus):
 - A kitty stuck in a tree: tap it; it jumps onto Joey's helmet and slides down his tail.
-- Ice cream: pick a flavor (strawberry, chocolate, mint chip); Rosy gets a rainbow one;
-  tap three times to lick it up.
-- Joey's friend Wazzy (a purple triceratops): knock on the door, he comes out, puts on
-  his helmet, and everyone waits while he climbs on his bike.
+- Ice cream: pick a flavor (strawberry, chocolate, mint chip); Rosy gets one too; tap
+  three times to lick it up.
+- Joey's friend Wazzy (a triceratops): knock on the door, he comes out, puts on his
+  helmet, and everyone waits while he climbs on his bike.
 - School: the bell rings, confetti.
 
-**Unicorn Ranch**, through the magical Pinkytown Park, with Wazzy riding along (his
-helmet floats down onto his head at the start):
-- Up and down hills: slow going up ("Keep pedaling!"), fast going down ("Wheee!"), and
-  the bikes tilt with the hill.
-- Pastel trees, giant mushrooms and flowers, mountains and a rainbow in the sky.
-- A waterfall by a little bridge: tap the water for a splash, a jumping fish and a rainbow.
-- The ranch: a pink barn and a paddock of unicorns, who run to the fence to meet Rosy.
-  Tap them to say hello (each one hops and neighs); five hellos and everyone celebrates.
+**Unicorn Ranch**, through Pinkytown Park with Wazzy along (his helmet drops onto his head
+at the start): a dirt path over rolling hills (slow uphill, fast downhill, the bikes tilt),
+a waterfall by a wooden bridge (tap the water for a splash, a jumping fish and a rainbow),
+then a red barn and a paddock of unicorns that run to the fence; tap them to say hello.
 
-Same three.js copy as v2 (`v2/three.module.min.js`), no other dependencies. Open over
-http, like the other games; it is also on the v2 menu. The stops of each ride are listed
-in `run()` in `bike/game.js`.
+How it is built (`bike/`): `core.js` (renderer, sky and sunlight, textures drawn in code with
+normal maps, materials, sound, voice), `chars.js` (bikes, characters with sculpted heads and
+blinking eyes, helmets, the kitty, ice cream, ranch unicorns), `town.js`, `park.js`, and
+`game.js` (driving, cameras, stops). Still parts are merged into a few meshes per material
+so it runs on a tablet. Same three.js copy as v2, no other dependencies. Open over http.
 
 Voice lines are listed in `LINES` in `bike/game.js` and generated with the same Kokoro
 voice as the other games:
 
     python3 tools/generate-bike-voice.py --model kokoro-v1.0.onnx --voices voices-v1.0.bin
-    python3 tools/generate-bike-voice.py ... --only ranch,ranchYay   # redo a few lines
+    python3 tools/generate-bike-voice.py ... --only go,driveHint   # redo a few lines
 
 ## Busy Board
 
