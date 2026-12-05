@@ -3,9 +3,10 @@
 import { THREE, V3, rand, clamp, lerp, canvasTex, repeat, M, paint, chrome, G, mesh, tube, strand, instanced, bake, TX, signTex, tuftGeo, tuftMat, heartTex } from './core.js';
 
 export const ROAD_W = 4.4, X0 = -40, X1 = 232;
-export const START_X = -3, CAT_X = 40, ICE_X = 85, FRIEND_X = 127, SCHOOL_X = 168;
+export const START_X = -3, CAT_X = 40, TEACH_X = 62, ICE_X = 85, FRIEND_X = 127, SCHOOL_X = 168;
+export const WAZZY_DOOR = { w: 1.25, h: 2.5 };
 export const TOWN_Z = 3.35; // how far from the middle of the road you can ride (road and sidewalks)
-const STOPS_X = [START_X, CAT_X, ICE_X, FRIEND_X, SCHOOL_X + 4];
+const STOPS_X = [START_X, CAT_X, TEACH_X, ICE_X, FRIEND_X, SCHOOL_X + 4];
 const nearStop = (x, d = 12) => STOPS_X.some(s => Math.abs(x - s) < d);
 
 // shared surfaces
@@ -93,7 +94,7 @@ export function buildTown() {
   // a clapboard house facing the street; side -1 = across the street, +1 = this side
   function house(x, side, o = {}) {
     const { w = rand(4.4, 5.2), d = 4, h = rand(2.7, 3.1), color = 0xf2ead4, roof = 0x5a4a44, door = 0xa8322c, gableFront = Math.random() < .5,
-      shutter = Math.random() < .65 ? [0x2f4f6a, 0x3a5f45, 0x7a2e2a, 0x2a2a30][Math.random() * 4 | 0] : 0, porch = Math.random() < .75, flag = Math.random() < .35, twoStory = Math.random() < .35, name } = o;
+      shutter = Math.random() < .65 ? [0x2f4f6a, 0x3a5f45, 0x7a2e2a, 0x2a2a30][Math.random() * 4 | 0] : 0, porch = Math.random() < .75, flag = Math.random() < .35, twoStory = Math.random() < .35, name, doorH = 1.36, doorW = .72, porchH = 2.28 } = o;
     const z = side * 9.2, g = new THREE.Group(); g.position.set(x, 0, z); if (side > 0) g.rotation.y = Math.PI; T.add(g);
     const H = twoStory ? h * 1.55 : h, wm = wall(color);
     mesh(G.box, wm, 0, H / 2 + .25, 0, g, w, H, d);
@@ -110,13 +111,13 @@ export function buildTown() {
     mesh(G.box, chimneyM, w * .28, H + .25 + rh * .75, -.4, g, .5, rh * 1.2, .5);
     for (const s of [-1, 1]) mesh(G.box, trimM, s * (w / 2 + .01), H / 2 + .25, d / 2 + .01, g, .14, H, .08);
     const dx = porch ? 0 : -w * .18, fz = d / 2 + .02;
-    mesh(G.box, trimM, dx, 1.0, fz, g, .9, 1.5, .06);
+    mesh(G.box, trimM, dx, .32 + doorH / 2, fz, g, doorW + .18, doorH + .14, .06);
     if (!o.noDoor) {
       mesh(G.box, paint(door), dx, .97, fz + .03, g, .72, 1.36, .05);
       for (const yy of [.7, 1.2]) for (const s of [-1, 1]) mesh(G.box, paint(new THREE.Color(door).multiplyScalar(.85).getHex()), dx + s * .17, yy, fz + .06, g, .24, .34, .02);
       mesh(G.sph, M(0xd8b048, { metalness: .9, roughness: .25 }), dx + .25, .95, fz + .09, g, .04);
     }
-    mesh(G.box, M(0xfff0c0, { emissive: 0xffd080, emissiveIntensity: .4 }), dx + .58, 1.55, fz + .06, g, .1, .18, .1); // porch light
+    mesh(G.box, M(0xfff0c0, { emissive: 0xffd080, emissiveIntensity: .4 }), dx + doorW / 2 + .22, .29 + doorH * .9, fz + .06, g, .1, .18, .1); // porch light
     const wy = h * .55 + .25;
     for (const s of [-1, 1]) window_(g, dx + s * Math.min(w * .32, 1.55), wy + .1, fz, .82, .98, shutter);
     if (twoStory) for (const s of [-1, 0, 1]) window_(g, s * w * .3, h * 1.18 + .25, fz, .72, .82, shutter);
@@ -124,11 +125,11 @@ export function buildTown() {
       const pd = 1.4, pw = Math.min(w * .72, 3.3), deck = woodM(0xc9b49a);
       mesh(G.box, deck, 0, .32, d / 2 + pd / 2, g, pw, .12, pd);
       for (let i = 0; i < 2; i++) mesh(G.box, deck, 0, .1 + i * .1, d / 2 + pd + .25 - i * .2, g, 1.1, .1, .3);
-      for (const s of [-1, 1]) { mesh(G.cyl, trimM, s * (pw / 2 - .12), 1.3, d / 2 + pd - .12, g, .075, 1.9, .075); mesh(G.box, trimM, s * (pw / 2 - .12), .42, d / 2 + pd - .12, g, .2, .12, .2); }
-      mesh(G.box, trimM, 0, 2.28, d / 2 + pd / 2, g, pw + .2, .14, pd + .15);
-      mesh(G.box, roofM(roof), 0, 2.4, d / 2 + pd / 2, g, pw + .34, .1, pd + .34);
+      for (const s of [-1, 1]) { mesh(G.cyl, trimM, s * (pw / 2 - .12), (porchH + .36) / 2, d / 2 + pd - .12, g, .075, porchH - .36, .075); mesh(G.box, trimM, s * (pw / 2 - .12), .42, d / 2 + pd - .12, g, .2, .12, .2); }
+      mesh(G.box, trimM, 0, porchH, d / 2 + pd / 2, g, pw + .2, .14, pd + .15);
+      mesh(G.box, roofM(roof), 0, porchH + .12, d / 2 + pd / 2, g, pw + .34, .1, pd + .34);
       for (const s of [-1, 1]) { mesh(G.box, trimM, s * (pw / 4 + .4), .82, d / 2 + pd - .12, g, pw / 2 - .8, .06, .06); for (let i = 0; i < 6; i++) mesh(G.box, trimM, s * (.55 + i * (pw / 2 - .8) / 6 + .1), .6, d / 2 + pd - .12, g, .04, .42, .04); }
-      if (flag) { const f = flagMesh(.8, .46); f.position.set(pw / 2 - .12, 2.0, d / 2 + pd - .1); f.rotation.set(0, -.5, -.5); g.add(f); }
+      if (flag) { const f = flagMesh(.8, .46); f.position.set(pw / 2 - .12, porchH - .28, d / 2 + pd - .1); f.rotation.set(0, -.5, -.5); g.add(f); }
       if (Math.random() < .5) { // a rocking chair
         const c = new THREE.Group(); c.position.set(-pw / 2 + .5, .38, d / 2 + .5); c.rotation.y = .4; g.add(c);
         mesh(G.box, woodM(0xffffff), 0, .3, 0, c, .44, .05, .44); mesh(G.box, woodM(0xffffff), -.2, .62, 0, c, .05, .62, .44);
@@ -240,13 +241,29 @@ export function buildTown() {
   }
 
   // Wazzy's house, with a door that opens
-  const fh = house(FRIEND_X - 2, -1, { color: 0xb8cfdc, roof: 0x3e4650, w: 5, gableFront: true, porch: true, twoStory: false, shutter: 0xd8a838, flag: false, name: 'WAZZY', door: 0xd8a838, noDoor: true });
-  // the generated door stays closed underneath; a hinged one covers it
-  const friendDoor = new THREE.Group(); friendDoor.position.set(-.36, .3, 2.1); friendDoor.userData.keep = true; fh.add(friendDoor);
-  mesh(G.box, paint(0xd8a838), .36, .67, .02, friendDoor, .72, 1.36, .05);
-  mesh(G.sph, M(0xd8b048, { metalness: .9, roughness: .25 }), .6, .65, .07, friendDoor, .04);
-  mesh(G.box, M(0x1d1a20), 0, .97, 2.04, fh, .72, 1.36, .01);
-  for (const yy of [.42, .92]) for (const s of [-1, 1]) mesh(G.box, paint(0xb88a28), .36 + s * .17, yy, .06, friendDoor, .24, .34, .02);
+  // a dinosaur-sized door and porch, so Wazzy walks out without bumping his head
+  const DW = WAZZY_DOOR.w, DH = WAZZY_DOOR.h;
+  const fh = house(FRIEND_X - 2, -1, { color: 0xb8cfdc, roof: 0x3e4650, w: 5.4, h: 3.7, gableFront: true, porch: true, twoStory: false, shutter: 0xd8a838, flag: false, name: 'WAZZY', door: 0xd8a838, noDoor: true, doorW: DW, doorH: DH, porchH: 3.3 });
+  const friendDoor = new THREE.Group(); friendDoor.position.set(-DW / 2, .3, 2.1); friendDoor.userData.keep = true; fh.add(friendDoor);
+  mesh(G.box, paint(0xd8a838), DW / 2, DH / 2, .02, friendDoor, DW, DH, .05);
+  mesh(G.sph, M(0xd8b048, { metalness: .9, roughness: .25 }), DW - .14, DH * .47, .07, friendDoor, .045);
+  for (const yy of [DH * .28, DH * .7]) for (const s of [-1, 1]) mesh(G.box, paint(0xb88a28), DW / 2 + s * DW * .23, yy, .06, friendDoor, DW * .34, DH * .27, .02);
+  // the hallway behind the door: dark, with a warm light, so the doorway has depth
+  const hall = new THREE.Group(); hall.position.set(0, .3, 2.06); fh.add(hall);
+  mesh(G.box, M(0x2a2024, { roughness: 1 }), 0, DH / 2, -.7, hall, DW + .1, DH + .05, .05);
+  for (const s of [-1, 1]) mesh(G.box, M(0x3a2e2a, { roughness: 1 }), s * (DW / 2 + .02), DH / 2, -.35, hall, .04, DH, .7);
+  mesh(G.box, M(0x3a2e2a, { roughness: 1 }), 0, DH + .02, -.35, hall, DW + .08, .04, .7);
+  mesh(G.box, woodM(0x8a6440), 0, .01, -.35, hall, DW, .02, .7);
+  mesh(G.sph, M(0xfff0c8, { emissive: 0xffd890, emissiveIntensity: 1.2 }), 0, DH - .2, -.5, hall, .08);
+
+  // the bench where the teacher waits, with a little bus-stop sign
+  { const g = new THREE.Group(); g.position.set(TEACH_X + 2.1, 0, -3.15); T.add(g); const iron = M(0x1f2a26, { metalness: .5, roughness: .45 });
+    for (let i = 0; i < 3; i++) mesh(G.box, woodM(0x9a6a44), 0, .46, -.1 + i * .14, g, 1.6, .05, .1);
+    for (let i = 0; i < 2; i++) mesh(G.box, woodM(0x9a6a44), 0, .7 + i * .16, -.26, g, 1.6, .1, .04);
+    for (const s of [-1, 1]) { mesh(G.box, iron, s * .72, .23, 0, g, .06, .46, .4); mesh(G.box, iron, s * .72, .62, -.27, g, .06, .5, .05); }
+    mesh(G.cyl, iron, 1.2, 1.2, -.2, g, .04, 2.4, .04);
+    const sg = mesh(new THREE.CircleGeometry(.3, 24), new THREE.MeshStandardMaterial({ map: signTex('BUS', '#1f5a9a', '#ffffff', 128, 128, 44), roughness: .4 }), 1.2, 2.25, -.17, g); sg.castShadow = false;
+    colliders.push([TEACH_X + 2.1, -3.15, .95]); }
 
   // the school: red brick, white bell tower, a flag, a yellow school bus, a bike rack
   const school = {};

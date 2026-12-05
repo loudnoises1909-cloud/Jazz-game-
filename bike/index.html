@@ -33,6 +33,7 @@
   .btn svg { width: 56%; height: 56%; pointer-events: none; }
   .steer { width: clamp(84px, 14vmin, 118px); height: clamp(84px, 14vmin, 118px); background: radial-gradient(circle at 40% 30%, #4a5a78, #2a3650); box-shadow: 0 6px 0 #151c2c, 0 12px 22px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.25); }
   #go { width: clamp(112px, 19vmin, 156px); height: clamp(112px, 19vmin, 156px); background: radial-gradient(circle at 40% 30%, #6cc46e, var(--go)); box-shadow: 0 8px 0 var(--go-d), 0 14px 26px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.35); }
+  #go.riding { background: radial-gradient(circle at 40% 30%, #f0c24a, #d89a18); box-shadow: 0 8px 0 #8a5e08, 0 14px 26px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.35); }
   #back { width: clamp(72px, 12vmin, 96px); height: clamp(72px, 12vmin, 96px); background: radial-gradient(circle at 40% 30%, #e06a5e, var(--back)); box-shadow: 0 6px 0 var(--back-d), 0 10px 20px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.3); }
   .btn.on { transform: translateY(5px) scale(.96); filter: brightness(1.1); }
   #go.hint { animation: pulse 1s ease-in-out infinite; }
@@ -69,8 +70,7 @@
   <button class="btn steer" data-key="right" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <div id="pedals" class="pad drive">
-  <button class="btn" id="back" data-key="back" aria-label="Back up"><svg viewBox="0 0 24 24"><path d="M5 9l7 8 7-8" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-  <button class="btn" id="go" data-key="fwd" aria-label="Go"><svg viewBox="0 0 24 24"><path d="M5 15l7-8 7 8" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button class="btn" id="go" aria-label="Go or stop"><svg viewBox="0 0 24 24"><path d="M5 15l7-8 7 8" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <button id="bell" class="corner drive" aria-label="Ring the bell"><svg viewBox="0 0 64 64"><path d="M32 10c-10 0-16 8-16 18v10l-5 7h42l-5-7V28c0-10-6-18-16-18z" fill="#fff"/><circle cx="32" cy="51" r="5" fill="#fff"/></svg></button>
 <button id="cam" class="corner drive" aria-label="Change the camera"></button>

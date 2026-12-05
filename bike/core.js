@@ -2,6 +2,12 @@
 // sound and voice, tweens and particles.
 import * as THREE from '../v2/three.module.min.js';
 import { RoundedBoxGeometry } from '../v2/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from '../v2/addons/postprocessing/EffectComposer.js';
+import { UnrealBloomPass } from '../v2/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from '../v2/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from '../v2/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from '../v2/addons/postprocessing/SMAAPass.js';
+import { N8AOPass } from './vendor/N8AO.js';
 export { THREE, RoundedBoxGeometry };
 
 export const TEST = location.hash.includes('test');
@@ -36,8 +42,42 @@ scene.fog = new THREE.Fog(HAZE, 50, 170);
 export const camera = new THREE.PerspectiveCamera(40, 1, .05, 600);
 const resizers = [];
 export const onResize = f => resizers.push(f);
-function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); resizers.forEach(f => f()); }
-addEventListener('resize', resize); resize();
+function resize() {
+  renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  if (composer) { const pr = renderer.getPixelRatio(); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); }
+  resizers.forEach(f => f());
+}
+// ───────────────────────── the film look: ambient occlusion, a soft glow, a gentle grade, anti-aliasing ─────────────────────────
+// soft contact shading where things meet (N8AO, ISC licence, bike/vendor), a little bloom on bright highlights,
+// a warm grade with a vignette, then SMAA (hardware anti-aliasing does not work together with the AO pass)
+let composer = null, aoPass = null, post = !location.hash.includes('nopost');
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main() { vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(.2126, .7152, .0722));
+      c.rgb = mix(vec3(l), c.rgb, 1.08) * vec3(1.03, 1.0, .965);
+      vec2 d = (vUv - .5) * vec2(1.0, .85); c.rgb *= mix(.8, 1.0, smoothstep(.78, .3, length(d)));
+      gl_FragColor = c; }`,
+};
+function setupPost() {
+  const w = innerWidth, h = innerHeight;
+  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }));
+  aoPass = new N8AOPass(scene, camera, w, h);
+  Object.assign(aoPass.configuration, { aoRadius: 1.1, distanceFalloff: 1.0, intensity: 2.4, halfRes: true, gammaCorrection: false, color: new THREE.Color(0x101820) });
+  aoPass.setQualityMode('Medium');
+  composer.addPass(aoPass);
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), .16, .55, .95));
+  composer.addPass(new ShaderPass(GradeShader));
+  composer.addPass(new OutputPass());
+  composer.addPass(new SMAAPass(w * renderer.getPixelRatio(), h * renderer.getPixelRatio()));
+}
+try { if (post) setupPost(); } catch (e) { console.warn('post-processing off:', e); post = false; composer = null; }
+export function renderFrame() { if (post && composer) composer.render(); else renderer.render(scene, camera); }
+// on a device that cannot keep up: no post-processing, lower resolution
+resize();
+export function lowQuality() { post = false; renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight); }
+addEventListener('resize', resize);
 
 export function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -98,6 +138,8 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 90 });
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .04; sun.shadow.radius = 3;
 scene.add(sun, sun.target);
+// a cool rim light from behind, so the characters' edges catch the light the way they do in animated films
+export const rim = new THREE.DirectionalLight(0xcfe0ff, 1.3); scene.add(rim, rim.target);
 export const SUN_DIR = V3(-.45, .75, .48).normalize();
 export const glowTex = canvasTex(128, 128, g => {
   const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -118,7 +160,7 @@ for (let i = 0; i < 26; i++) {
 }
 bake(clouds); // one mesh for all of them
 export function updateSky(dt) {
-  skyDome.position.copy(camera.position);
+  skyDome.position.copy(camera.position); windT.value += dt;
   sunGlow.position.copy(camera.position).addScaledVector(SUN_DIR, 420);
   clouds.position.x = Math.sin(performance.now() / 60000) * 25;
 }
@@ -322,6 +364,15 @@ export const tuftGeo = (() => {
   return geo;
 })();
 export const tuftMat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: .9, envMapIntensity: .4 });
+// the grass sways in a soft breeze, each tuft a little out of step with its neighbours
+const windT = { value: 0 };
+tuftMat.onBeforeCompile = sh => {
+  sh.uniforms.uWind = windT;
+  sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    float ph = instanceMatrix[3].x * .35 + instanceMatrix[3].z * .5;
+    float sw = position.y * position.y * (.18 * sin(uWind * 1.7 + ph) + .06 * sin(uWind * 4.1 + ph * 2.0));
+    transformed.x += sw; transformed.z += sw * .5;`);
+};
 
 // ───────────────────────── sound ─────────────────────────
 let AC = null, master, musicGain, voiceGain, unlockEl = null;
@@ -469,7 +520,7 @@ export function runFrame(dt) {
   updateParts(dt); updateSky(dt);
 }
 const parts = [];
-export function burst(pos, { n = 20, tex = starTex, colors = [0xffe066, 0xffffff, 0xffb347], speed = 3, life = 1.1, size = .32, up = 2, grav = -4 } = {}) {
+export function burst(pos, { n = 20, tex = glowTex, colors = [0xfff2c8, 0xffffff, 0xffd98a], speed = 2.4, life = 1.0, size = .2, up = 1.8, grav = -3 } = {}) {
   for (let i = 0; i < n; i++) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: colors[i % colors.length], transparent: true, depthWrite: false }));
     s.position.copy(pos); s.scale.setScalar(size); scene.add(s);

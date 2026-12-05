@@ -68,12 +68,14 @@ function blink(eyes, t, st) {
 // in bike space: x forward, y up, z to the rider's right
 export const WR = .38, REAR = V3(-.62, WR, 0), FRONT = V3(.62, WR, 0), CRANK = V3(-.02, .36, 0), SEAT = V3(-.3, 1.0, 0), HEAD = V3(.46, .96, 0);
 export const GRIP_Y = 1.42, GRIP_X = .36, GRIP_Z = .3, CRANK_R = .16, HIP = V3(-.3, 1.08, 0);
+const wicker = repeat(canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#c89a62'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 16) { g.fillStyle = (x / 16 + y / 8) % 2 ? '#a87a46' : '#dcb27a'; g.beginPath(); g.ellipse(x + 8, y + 4, 8, 3.4, 0, 0, 7); g.fill(); } }), 6, 2);
+const wickerN = repeat(normalTex(128, 64, (g, w, h) => { g.fillStyle = '#404040'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 16) { const gr = g.createRadialGradient(x + 8, y + 4, 0, x + 8, y + 4, 8); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#404040'); g.fillStyle = gr; g.beginPath(); g.ellipse(x + 8 + ((y / 8) % 2) * 8, y + 4, 8, 3.4, 0, 0, 7); g.fill(); } }, 2.5), 6, 2);
 const tireMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, map: repeat(TX.tire, 6, 1), normalMap: repeat(TX.tireN, 6, 1), roughness: .9, envMapIntensity: .3 });
 const spokeGeo = (() => {
   const list = []; for (let i = 0; i < 16; i++) { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(i % 2 ? .06 : -.06, 0, i * Math.PI / 8)); list.push([new THREE.CylinderGeometry(.006, .006, WR - .08, 4).translate(0, (WR - .08) / 2, 0), mat4(V3(), q)]); }
   return mergeGeos(list);
 })();
-export function makeBike(color) {
+export function makeBike(color, o = {}) {
   const g = new THREE.Group(), pt = paint(color), seat = M(0x3a2a22, { roughness: .5 });
   const wheels = [];
   for (const p of [REAR, FRONT]) {
@@ -108,19 +110,34 @@ export function makeBike(color) {
     mesh(G.rbox, rubber, CRANK_R, 0, s * .05, a, .1, .03, .1);
     arms.push(a);
   }
-  return { g, wheels, crank, arms, bell };
+  let basket = null;
+  if (o.basket) {
+    basket = new THREE.Group(); basket.position.set(GRIP_X + .2, GRIP_Y - .3, 0); basket.userData.keep = true; g.add(basket);
+    const wk = M(0xffffff, { map: wicker, normalMap: wickerN, roughness: .85 });
+    mesh(new THREE.CylinderGeometry(.21, .16, .24, 24, 1, true), wk, 0, 0, 0, basket, 1, 1, 1.35).material.side = THREE.DoubleSide;
+    mesh(new THREE.CircleGeometry(.16, 20), wk, 0, -.12, 0, basket, 1, 1, 1.35).rotation.x = -Math.PI / 2;
+    mesh(new THREE.TorusGeometry(.21, .018, 6, 28), M(0xa8784a, { roughness: .7 }), 0, .12, 0, basket, 1, 1.35, 1).rotation.x = Math.PI / 2;
+    tube(V3(GRIP_X + .04, GRIP_Y - .05, 0), V3(GRIP_X + .12, GRIP_Y - .28, 0), .012, chrome, g);
+  }
+  return { g, wheels, crank, arms, bell, basket };
 }
 
 // ───────────────────────── limbs ─────────────────────────
-function limbSet(p, mat, rLeg, rArm, footMat) {
+const TAPER = new THREE.CylinderGeometry(.72, 1, 1, 18, 1);
+const clawM = M(0xf2ead8, { roughness: .35 });
+function limbSet(p, mat, rLeg, rArm, footMat, claws = false) {
   const L = { legs: [], arms: [] };
   for (const s of [1, -1]) {
-    const thigh = mesh(G.cyl, mat, 0, 0, 0, p); thigh.userData.r = rLeg;
-    const shin = mesh(G.cyl, mat, 0, 0, 0, p); shin.userData.r = rLeg * .82;
-    const knee = mesh(G.sph, mat, 0, 0, 0, p, rLeg * .92);
-    const foot = mesh(G.sph, footMat, 0, 0, 0, p, rLeg * 1.45, rLeg * .7, rLeg * 1.05);
-    const arm = mesh(G.cyl, mat, 0, 0, 0, p); arm.userData.r = rArm;
-    const hand = mesh(G.sph, footMat, 0, 0, 0, p, rArm * 1.35);
+    const thigh = mesh(TAPER, mat, 0, 0, 0, p); thigh.userData.r = rLeg;
+    const shin = mesh(TAPER, mat, 0, 0, 0, p); shin.userData.r = rLeg * .8;
+    const knee = mesh(G.sph, mat, 0, 0, 0, p, rLeg * .8);
+    const foot = new THREE.Group(); p.add(foot);
+    mesh(G.sph, footMat, 0, 0, 0, foot, rLeg * 1.45, rLeg * .68, rLeg * 1.05);
+    if (claws) for (let i = -1; i <= 1; i++) { const c = mesh(G.cone, clawM, rLeg * 1.35, -rLeg * .25, i * rLeg * .55, foot, rLeg * .2, rLeg * .5, rLeg * .2); c.rotation.z = -Math.PI / 2 - .3; }
+    const arm = mesh(TAPER, mat, 0, 0, 0, p); arm.userData.r = rArm;
+    const hand = new THREE.Group(); p.add(hand);
+    mesh(G.sph, footMat, 0, 0, 0, hand, rArm * 1.25, rArm * 1.45, rArm * 1.15);
+    mesh(G.sph, footMat, rArm * .2, rArm * .9, s * rArm * .5, hand, rArm * .5, rArm * .75, rArm * .5); // thumb
     L.legs.push({ s, thigh, shin, knee, foot }); L.arms.push({ s, arm, hand });
   }
   return L;
@@ -152,7 +169,8 @@ function makeJoey() {
     const ch = onSurface(hm, .3, -.06, s, .002); const bl = mesh(G.sph, M(0xf09a8a, { roughness: .8, transparent: true, opacity: .55 }), ch.p.x, ch.p.y, ch.p.z, head, .05, .03, .012); bl.lookAt(ch.p.clone().add(ch.n).applyMatrix4(head.matrix)); bl.quaternion.setFromUnitVectors(V3(0, 0, 1), ch.n);
     // the smile follows the snout, with little teeth under it
     const pts = [[.58, -.12], [.46, -.14], [.32, -.13], [.2, -.09]].map(([x, y]) => onSurface(hm, x, y, s, .004).p);
-    strand(new THREE.CatmullRomCurve3(pts), .011, .008, M(0x2a3a22, { roughness: .6 }), head, 12, 5);
+    strand(new THREE.CatmullRomCurve3(pts), .019, .012, M(0x3a2018, { roughness: .5 }), head, 12, 6);
+    mesh(G.sph, M(0x3a2018, { roughness: .5 }), pts[3].x, pts[3].y + .008, pts[3].z, head, .016);
     [.52, .42, .32].forEach(x => { const tp = onSurface(hm, x, -.155, s, -.004).p; const t = mesh(G.cone, M(0xfffbf0, { roughness: .3 }), tp.x, tp.y - .012, tp.z, head, .014, .04, .014); t.rotation.x = Math.PI; });
     const no = onSurface(hm, .6, .04, s * .35, -.005).p; mesh(G.sph, M(0x2a3a22), no.x, no.y, no.z, head, .016, .01, .014);
   }
@@ -163,7 +181,7 @@ function makeJoey() {
   strand(new THREE.CatmullRomCurve3([V3(.15, .12, 0), V3(-.25, 0, 0), V3(-.7, -.12, 0), V3(-1.15, -.18, 0)]), .22, .02, plain, tail, 20, 12);
   const spikeM = skin(0xe08a36, { roughness: .4, clearcoat: .4 });
   [[.1, 1.48, .065, .3], [-.06, 1.42, .07, .55], [-.12, .96, .07, .9], [-.24, .7, .08, 1], [-.36, .44, .08, 1.1], [-.6, .36, .065, 1.4], [-.88, .26, .055, 1.5], [-1.12, .18, .04, 1.55]].forEach(([x, y, r, rot]) => { const c = mesh(G.cone, spikeM, x, y, 0, b, r, r * 2.2, r * .55); c.rotation.z = rot; });
-  const limbs = limbSet(b, plain, .12, .062, skin(0x4f9a3c));
+  const limbs = limbSet(b, plain, .12, .062, skin(0x4f9a3c), true);
   for (const s of [1, -1]) mesh(G.sph, plain, .02, .07, s * .19, b, .26, .22, .17);
   return { body: b, head, tail, limbs, eyes, shoulder: V3(.3, .62, .25), helmetAt: V3(-.03, .12, 0), helmetScale: 1.0, helmetTilt: .25, eyeY: .1 };
 }
@@ -185,7 +203,7 @@ function makeRosy() {
     eyes.push(makeEye(head, e.p, V3(.42, .16, s * .88), .1, 0x3d4fb0, coat, true));
     const no = onSurface(hm, .5, -.12, s * .4, -.004).p; mesh(G.sph, M(0x8a5a68), no.x, no.y, no.z, head, .018, .012, .014);
     const sm = [[.42, -.2], [.34, -.21], [.26, -.19]].map(([x, y]) => onSurface(hm, x, y, s, .003).p);
-    strand(new THREE.CatmullRomCurve3(sm), .008, .006, M(0x8a5a68), head, 8, 5);
+    strand(new THREE.CatmullRomCurve3(sm), .013, .009, M(0x6a3a48, { roughness: .5 }), head, 8, 6);
     const ear = new THREE.Group(); ear.position.set(-.06, .24, s * .11); ear.rotation.set(s * -.3, 0, .15); head.add(ear);
     mesh(G.cone, coat, 0, .08, 0, ear, .06, .18, .04); mesh(G.cone, M(0xe6bfc8, { roughness: .7 }), .012, .07, 0, ear, .035, .13, .02);
   }
@@ -231,12 +249,12 @@ function makeWazzy() {
     eyes.push(makeEye(head, e.p, V3(.45, .2, s * .84), .098, 0x5a8a30, plain));
     const h = mesh(G.cone, horn, .12, .26, s * .12, head, .045, .28, .045); h.rotation.z = -.95;
     const sm = [[.5, -.13], [.38, -.15], [.24, -.12]].map(([x, y]) => onSurface(hm, x, y, s, .004).p);
-    strand(new THREE.CatmullRomCurve3(sm), .01, .007, M(0x1f3f4a), head, 8, 5);
+    strand(new THREE.CatmullRomCurve3(sm), .016, .011, M(0x1a2a30, { roughness: .5 }), head, 8, 6);
   }
   mesh(G.cone, horn, .44, .08, 0, head, .04, .14, .04).rotation.z = -.5;
   const tail = new THREE.Group(); tail.position.set(-.34, .22, 0); b.add(tail);
   strand(new THREE.CatmullRomCurve3([V3(.1, .05, 0), V3(-.25, -.03, 0), V3(-.7, -.18, 0)]), .18, .03, plain, tail, 16, 10);
-  const limbs = limbSet(b, plain, .12, .065, skin(0x2f7388));
+  const limbs = limbSet(b, plain, .12, .065, skin(0x2f7388), true);
   for (const s of [1, -1]) mesh(G.sph, plain, .02, .07, s * .19, b, .24, .2, .16);
   return { body: b, head, tail, limbs, eyes, shoulder: V3(.3, .6, .24), helmetAt: V3(0, .09, 0), helmetScale: .92, helmetTilt: .2, eyeY: .07 };
 }
@@ -244,7 +262,7 @@ function makeWazzy() {
 // a rider = a character on a bike; root sits on the ground, turned by heading and tilted by the slope
 export function makeRider(kind, bikeColor) {
   const root = new THREE.Group(); root.rotation.order = 'YZX';
-  const bike = makeBike(bikeColor); root.add(bike.g);
+  const bike = makeBike(bikeColor, { basket: kind === 'joey' }); root.add(bike.g);
   const ch = kind === 'joey' ? makeJoey() : kind === 'uni' ? makeRosy() : makeWazzy();
   ch.body.position.copy(HIP); bike.g.add(ch.body);
   // a soft contact shadow under the bike keeps it grounded even where the sun's shadow is faint
@@ -252,7 +270,7 @@ export function makeRider(kind, bikeColor) {
   noTinyShadows(root, .08); root.traverse(o => { if (o.isMesh && o.geometry.type === 'TubeGeometry') o.castShadow = false; });
   // merge what moves together into a few meshes: far fewer draw calls for three riders
   const keep = o => { o.userData.keep = true; o.userData.cull = true; };
-  [...bike.wheels, bike.crank, bike.bell, ch.body, ch.head, ch.tail].forEach(keep); ch.eyes.forEach(e => keep(e.lid));
+  [...bike.wheels, bike.crank, bike.bell, ch.body, ch.head, ch.tail, ...(bike.basket ? [bike.basket] : [])].forEach(keep); ch.eyes.forEach(e => keep(e.lid));
   ch.limbs.legs.forEach(l => [l.thigh, l.shin, l.knee, l.foot].forEach(keep)); ch.limbs.arms.forEach(a => [a.arm, a.hand].forEach(keep));
   bike.wheels.forEach(w => { w.userData.keep = false; bake(w); w.userData.keep = true; });
   bake(bike.g); ch.body.userData.keep = false; bake(ch.body); ch.body.userData.keep = true;
@@ -386,6 +404,57 @@ export function makeCone(color, { chips = false, sprinkles = false, scoops = 1 }
   }
   mesh(G.sph, paint(0xb01828), 0, .21 + (scoops - 1) * .17, 0, scoopG, .045);
   g.userData.scoops = scoopG;
+  return g;
+}
+
+// ───────────────────────── the teacher: a wise owl with glasses, and books ─────────────────────────
+const featherN = repeat(normalTex(128, 128, (g, w, h) => { g.fillStyle = '#606060'; g.fillRect(0, 0, w, h);
+  for (let r = 0; r < 10; r++) for (let c = -1; c < 9; c++) { const x = c * 16 + (r % 2) * 8, y = r * 14; const gr = g.createRadialGradient(x + 8, y + 2, 0, x + 8, y + 2, 11); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.85, '#808080'); gr.addColorStop(1, '#303030'); g.fillStyle = gr; g.beginPath(); g.arc(x + 8, y + 2, 10, 0, Math.PI); g.fill(); } }, 1.6), 4, 4);
+export function makeOwl() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const brown = new THREE.Color(0x8a5c3c), cream = new THREE.Color(0xf0e0c4), dark = new THREE.Color(0x5c3a26);
+  const fv = skin(0xffffff, { vertexColors: true, roughness: .75, sheen: 1, sheenColor: new THREE.Color(0xffe6c8), normalMap: featherN, normalScale: new THREE.Vector2(.14, .14) });
+  const fb = skin(0x7a4e32, { roughness: .75, normalMap: featherN, normalScale: new THREE.Vector2(.25, .25) });
+  mesh(sculpt(v => { v.y *= 1.22; if (v.y < 0) { v.x *= 1.1; v.z *= 1.1; } }, 48, 36, (n, c) => c.copy(brown).lerp(cream, sstep(.15, .6, n.x) * (1 - sstep(.5, .9, Math.abs(n.z))) * sstep(.75, .2, n.y)).lerp(dark, sstep(.5, .95, n.y) * .5)), fv, 0, .78, 0, body, .52, .56, .5);
+  const head = new THREE.Group(); head.position.set(.04, 1.48, 0); body.add(head);
+  mesh(sculpt(v => { v.z *= 1.1; v.y *= .88; if (v.y > .5) v.y += (Math.abs(v.z) > .5 ? .08 : 0); }, 48, 36, (n, c) => c.copy(brown).lerp(dark, sstep(.4, .9, n.y) * .6)), fv, 0, 0, 0, head, .44, .42, .46);
+  const disc = skin(0xf2e4cc, { roughness: .8, sheen: 1, sheenColor: new THREE.Color(0xffffff) });
+  const eyes = [];
+  for (const s of [1, -1]) {
+    mesh(G.sph, disc, .3, .0, s * .17, head, .12, .2, .19).rotation.y = s * .35;
+    eyes.push(makeEye(head, V3(.37, .03, s * .165), V3(1, .06, s * .22), .115, 0xd89420, fb));
+    // round glasses
+    const fr = mesh(new THREE.TorusGeometry(.14, .013, 8, 32), M(0xb8902a, { metalness: .9, roughness: .25 }), .49, .03, s * .165, head); fr.rotation.y = Math.PI / 2 - s * .2;
+    const gl = mesh(new THREE.CircleGeometry(.135, 24), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: .14, roughness: .05, clearcoat: 1 }), .49, .03, s * .165, head); gl.rotation.y = Math.PI / 2 - s * .2; gl.castShadow = false;
+    tube(V3(.47, .05, s * .3), V3(.15, .06, s * .42), .008, M(0xb8902a, { metalness: .9, roughness: .25 }), head);
+    const tuft = mesh(G.cone, fb, -.02, .4, s * .27, head, .07, .22, .05); tuft.rotation.x = s * -.35;
+  }
+  tube(V3(.5, .05, .03), V3(.5, .05, -.03), .01, M(0xb8902a, { metalness: .9, roughness: .25 }), head);
+  const beak = mesh(G.cone, M(0xe0a030, { roughness: .35 }), .47, -.12, 0, head, .05, .14, .05); beak.rotation.z = Math.PI * .82;
+  // a knitted scarf
+  const knit = M(0xa8302a, { map: wicker, roughness: .95 });
+  mesh(new THREE.TorusGeometry(.33, .075, 10, 32), knit, .02, 1.16, 0, body).rotation.x = Math.PI / 2;
+  const tail = mesh(G.rbox, knit, .32, .9, .22, body, .1, .38, .14); tail.rotation.z = -.15;
+  for (let i = 0; i < 3; i++) mesh(G.box, M(0xf0e0c4), .32 + i * .002, .97 - i * .1, .22, body, .105, .025, .145);
+  // wings that can hold, wave and fly
+  const wings = [1, -1].map(s => {
+    const p = new THREE.Group(); p.position.set(-.02, 1.08, s * .44); body.add(p);
+    const w = mesh(sculpt(v => { v.y *= 1.6; v.y -= .3 * Math.max(0, -v.y) ** 2; }, 24, 18), fb, 0, -.34, 0, p, .2, .3, .07); w.rotation.x = s * .12;
+    for (let i = 0; i < 3; i++) mesh(G.sph, skin(0x5c3a26, { roughness: .8 }), .02 - i * .06, -.68 - i * .03, s * .02, p, .05, .12, .03);
+    return p;
+  });
+  for (const s of [1, -1]) { const f = new THREE.Group(); f.position.set(.12, .06, s * .18); body.add(f); for (let i = -1; i <= 1; i++) { const t = mesh(G.cyl, M(0xe0a030, { roughness: .5 }), .08, 0, i * .05, f, .025, .17, .025); t.rotation.set(i * .3, 0, Math.PI / 2); } }
+  noTinyShadows(g, .06);
+  g.userData = { body, head, wings, eyes, blinkSt: {} };
+  return g;
+}
+export function animOwl(o, t) { blink(o.userData.eyes, t, o.userData.blinkSt); o.userData.head.rotation.y = Math.sin(t * .7) * .15; }
+const BOOK_COLORS = [0x2f5f9a, 0xa8302a, 0x3a7a4a, 0xd8a838];
+export function makeBook(i) {
+  const g = new THREE.Group();
+  mesh(G.rbox, paint(BOOK_COLORS[i % 4], { clearcoat: .3, roughness: .5 }), 0, 0, 0, g, .34, .065, .26);
+  mesh(G.box, M(0xf6f0e2, { roughness: .9 }), .012, 0, 0, g, .33, .05, .24);
+  mesh(G.box, M(0xf0d890, { metalness: .6, roughness: .3 }), -.165, 0, 0, g, .012, .06, .2);
   return g;
 }
 

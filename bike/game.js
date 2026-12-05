@@ -1,10 +1,10 @@
 // Joey's Bike Rides: the game. Joey the T-Rex and Rosy the unicorn ride their bikes; you steer.
 // Helmets first, every ride. School: a kitty in a tree, ice cream, picking up Wazzy, then school.
 // Unicorn Ranch: through Pinkytown Park, up and down hills, a waterfall, then the ranch.
-import { THREE, TEST, FAST, $, rand, clamp, lerp, V3, E, sleep, lerpAngle, renderer, scene, camera, onResize, sun, SUN_DIR, paint, G, mesh, glowTex, heartTex,
+import { THREE, TEST, FAST, $, rand, clamp, lerp, V3, E, sleep, lerpAngle, renderer, scene, camera, onResize, sun, rim, SUN_DIR, paint, G, mesh, glowTex, heartTex, renderFrame, lowQuality,
   SFX, audioOn, say, setLines, tween, onFrame, offFrame, runFrame, clock, burst, confetti } from './core.js';
-import { makeRider, poseRider, makeHelmet, wearHelmet, HELMETS, makeCat, makeCone, FLAVORS, HIP, GRIP_X, GRIP_Y, GRIP_Z, WR, blink } from './chars.js';
-import { buildTown, waveFlags, START_X, CAT_X, ICE_X, FRIEND_X, SCHOOL_X, TOWN_Z, X0, X1 } from './town.js';
+import { makeRider, poseRider, makeHelmet, wearHelmet, HELMETS, makeCat, makeCone, FLAVORS, HIP, GRIP_X, GRIP_Y, GRIP_Z, WR, blink, makeOwl, animOwl, makeBook } from './chars.js';
+import { buildTown, waveFlags, START_X, CAT_X, TEACH_X, ICE_X, FRIEND_X, SCHOOL_X, TOWN_Z, X0, X1, WAZZY_DOOR } from './town.js';
 import { buildPark, parkGround, parkBlocked, FALLS_X, RANCH_X, PADDOCK } from './park.js';
 
 // ───────────────────────── voice lines ─────────────────────────
@@ -17,8 +17,8 @@ const LINES = [
   { k: 'helmetUni', t: 'Rosy needs a helmet too! Which one for Rosy?', m: 'question' },
   { k: 'wazzyHelmet', t: 'And Wazzy is wearing his helmet too. Good job, Wazzy!', m: 'happy' },
   { k: 'uniOn', t: 'Click! Now everybody is safe.', m: 'happy' },
-  { k: 'go', t: "Ready, set, let's ride! Press the green arrow to go, and steer with the arrows. Follow the yellow arrow!", m: 'excited' },
-  { k: 'driveHint', t: 'Press the green arrow to ride! Follow the yellow arrow.', m: 'gentle' },
+  { k: 'go', t: "Ready, set, let's ride! Tap the green arrow to go, and steer with the arrows. Follow the yellow arrow!", m: 'excited' },
+  { k: 'driveHint', t: 'Tap the green arrow to ride! Follow the yellow arrow.', m: 'gentle' },
   { k: 'pickHint', t: 'Tap a helmet!', m: 'gentle' },
   { k: 'cat', t: "Oh no! A kitty is stuck in the tree! The kitty can't get down. Tap the kitty!", m: 'worried' },
   { k: 'catHint', t: 'Tap the kitty, to help!', m: 'gentle' },
@@ -38,6 +38,13 @@ const LINES = [
   { k: 'ready', t: "Everybody's ready! Let's go!", m: 'excited' },
   { k: 'school', t: "Look! There's the school!", m: 'excited' },
   { k: 'yay', t: 'Hooray! Joey made it to school! Great job!', m: 'celebrate' },
+  { k: 'teacher', t: "Look! It's our teacher, with a big pile of books!", m: 'excited' },
+  { k: 'teacherAsk', t: "Can you bring these books to school? Tap the books, to put them in Joey's basket!", m: 'question' },
+  { k: 'booksHint', t: 'Tap the books!', m: 'gentle' },
+  { k: 'booksIn', t: 'Thank you! See you at school!', m: 'happy' },
+  { k: 'schoolBell', t: 'Ding dong! The school bell is ringing. School is starting!', m: 'excited' },
+  { k: 'teacherWait', t: 'The teacher is waiting at the door! Tap the books, to give them to the teacher.', m: 'happy' },
+  { k: 'booksGiven', t: 'Thank you for bringing the books! Welcome to school, everybody!', m: 'celebrate' },
   { k: 'hillUp', t: 'Up, up, up the big hill! Keep pedaling!', m: 'excited' },
   { k: 'hillDown', t: 'Wheee! Down the hill we go!', m: 'celebrate' },
   { k: 'falls', t: 'Look! A big waterfall! Tap the water!', m: 'excited' },
@@ -92,15 +99,21 @@ renderer.domElement.addEventListener('pointerdown', e => {
   targets.forEach(t => { t.owner.getWorldPosition(p); p.project(camera); const dx = (p.x - ndc.x) * innerWidth / 2, dy = (p.y - ndc.y) * innerHeight / 2, d = Math.hypot(dx, dy); if (p.z < 1 && d < bd) { bd = d; best = t; } });
   if (best && bd < Math.min(innerWidth, innerHeight) * .12) tapTarget(best);
 });
-const input = { left: false, right: false, fwd: false, back: false };
-let lastInput = 0;
+const input = { left: false, right: false };
+let lastInput = 0, cruise = false;
+const GO_SVG = '<svg viewBox="0 0 24 24"><path d="M5 15l7-8 7 8" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const STOP_SVG = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="#fff"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="#fff"/></svg>';
+function setCruise(on) { cruise = on; const g = $('#go'); g.classList.toggle('riding', on); g.innerHTML = on ? STOP_SVG : GO_SVG; lastInput = clock.t; if (on) g.classList.remove('hint'); }
+$('#go').addEventListener('pointerdown', e => { e.preventDefault(); audioOn(); if (mode === 'drive') { setCruise(!cruise); SFX.pick(); } });
 document.querySelectorAll('[data-key]').forEach(b => {
   const k = b.dataset.key, on = e => { e.preventDefault(); audioOn(); input[k] = true; b.classList.add('on'); lastInput = clock.t; try { b.setPointerCapture(e.pointerId); } catch (x) {} },
     off = () => { input[k] = false; b.classList.remove('on'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
 });
-const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'fwd', w: 'fwd', ArrowDown: 'back', s: 'back' };
-addEventListener('keydown', e => { const k = KEYS[e.key]; if (k) { input[k] = true; lastInput = clock.t; e.preventDefault(); } if (e.key === ' ') ringBell(); if (e.key === 'c') cycleCam(); });
+const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' };
+addEventListener('keydown', e => { const k = KEYS[e.key]; if (k) { input[k] = true; lastInput = clock.t; e.preventDefault(); }
+  if ((e.key === 'ArrowUp' || e.key === 'w') && !e.repeat && mode === 'drive') { setCruise(!cruise); e.preventDefault(); } if ((e.key === 'ArrowDown' || e.key === 's') && mode === 'drive') setCruise(false);
+  if (e.key === ' ') ringBell(); if (e.key === 'c') cycleCam(); });
 addEventListener('keyup', e => { const k = KEYS[e.key]; if (k) input[k] = false; });
 addEventListener('blur', () => Object.keys(input).forEach(k => input[k] = false));
 function ringBell() { audioOn(); SFX.bell(); if (joey) tween(.4, k => joey.bike.bell.rotation.y = Math.sin(k * Math.PI * 6) * .4); }
@@ -111,9 +124,9 @@ const CAMS = ['behind', 'above', 'eyes'];
 let camMode = 'behind';
 const cam = { look: V3(), pos: V3(), wantLook: V3(), wantPos: V3(), speed: 2.5, last: null, story: true };
 // a story shot: look at a spot from the side, from this far, this high; narrow screens back off so the width fits
-function frame(look, dist, height = .3, needW = dist * .9, side = 0) {
-  cam.last = [look.clone(), dist, height, needW, side]; cam.story = true; cam.speed = 2.5;
-  if (camera.aspect < .8) needW *= .68;
+function frame(look, dist, height = .3, needW = dist * .9, side = 0, crop = true) {
+  cam.last = [look.clone(), dist, height, needW, side, crop]; cam.story = true; cam.speed = 2.5; cam.push = 0;
+  if (camera.aspect < .8 && crop) needW *= .68;
   const hFov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(20)) * camera.aspect);
   const d = Math.max(dist, needW / (2 * Math.tan(hFov / 2)));
   cam.wantLook.copy(look); cam.wantPos.set(look.x + side, look.y + d * height, look.z + d);
@@ -121,6 +134,13 @@ function frame(look, dist, height = .3, needW = dist * .9, side = 0) {
   if (FAST) snapCam(); // tests: no camera travel, so screen taps land where expected
 }
 onResize(() => { if (cam.story && cam.last) frame(...cam.last); });
+// a camera angle for a scene: a cut (or a glide) to a position looking at a point, with an optional slow push in
+function shot(pos, look, { cut = true, push = 0, speed = 2.5 } = {}) {
+  cam.story = true; cam.last = null; cam.speed = speed; cam.push = push;
+  if (camera.aspect < .8) pos = look.clone().add(pos.clone().sub(look).multiplyScalar(1.5)); // tall screens: step back
+  cam.wantPos.copy(pos); cam.wantLook.copy(look);
+  if (cut || FAST) snapCam();
+}
 const snapCam = () => { cam.look.copy(cam.wantLook); cam.pos.copy(cam.wantPos); };
 const CAM_ICONS = {
   behind: '<svg viewBox="0 0 48 48"><circle cx="24" cy="20" r="7" fill="#fff"/><path d="M11 42c0-7 6-12 13-12s13 5 13 12z" fill="#fff"/><path d="M17 8l7-6 7 6" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -158,12 +178,13 @@ const ring = new THREE.Group(); scene.add(ring); ring.visible = false;
 { const rm = new THREE.MeshBasicMaterial({ color: 0xffd860, transparent: true, opacity: .85, toneMapped: false, depthWrite: false });
   const r = mesh(new THREE.TorusGeometry(1.7, .09, 8, 48), rm, 0, .08, 0, ring); r.rotation.x = Math.PI / 2; r.castShadow = false;
   const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
-  gr.addColorStop(0, 'rgba(255,220,120,0)'); gr.addColorStop(1, 'rgba(255,220,120,.5)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
-  const beam = mesh(new THREE.CylinderGeometry(1.6, 1.7, 5, 32, 1, true), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), 0, 2.5, 0, ring); beam.castShadow = false; }
+  gr.addColorStop(0, 'rgba(255,220,120,0)'); gr.addColorStop(1, 'rgba(255,226,150,.32)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
+  const beam = mesh(new THREE.CylinderGeometry(1.55, 1.7, 3.2, 32, 1, true), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), 0, 1.6, 0, ring); beam.castShadow = false; }
+arrow.scale.setScalar(.75);
 
 // ───────────────────────── the riders ─────────────────────────
 let dyn = new THREE.Group(); scene.add(dyn);
-let joey, uni, friend, cat, friendRiding = false, mode = 'title';
+let joey, uni, friend, cat, owl = null, owlBooks = null, friendRiding = false, mode = 'title';
 const riders = () => [joey, uni, friend];
 function placeRider(r) {
   const y = r.onBike ? groundAt(r.x, r.z) : 0, f = fwdOf(r.heading);
@@ -176,13 +197,17 @@ function buildCast(c) {
   joey = makeRider('joey', 0xc8302a); uni = makeRider('uni', 0x2a8f94); friend = makeRider('friend', 0xe8862a);
   [joey, uni, friend].forEach(r => dyn.add(r.root));
   Object.assign(joey, { x: START_X, z: .85, heading: 0, v: 0 }); Object.assign(uni, { x: START_X + 1.5, z: -.85, heading: 0, v: 0 });
-  extraColliders = []; cat = null;
+  extraColliders = []; cat = null; owl = null;
   if (c === 'school') {
     // Wazzy waits inside his house; his bike leans on the sidewalk
     Object.assign(friend, { x: FRIEND_X - 3.6, z: -2.75, heading: 0, v: 0 }); friend.onBike = false; friend.body.visible = false; friendRiding = false;
     extraColliders.push([FRIEND_X - 3.6, -2.75, .9]);
     cat = makeCat(); cat.position.copy(town.catSpot); cat.rotation.y = -Math.PI / 2 + .3; dyn.add(cat);
     town.friendDoor.rotation.y = 0;
+    owl = makeOwl(); owl.position.set(TEACH_X + 3.4, .12, -3.0); owl.rotation.y = -Math.PI / 2; dyn.add(owl);
+    owlBooks = new THREE.Group(); owlBooks.position.set(.42, .88, 0); owl.userData.body.add(owlBooks);
+    for (let i = 0; i < 4; i++) { const b = makeBook(i); b.position.set(rand(-.02, .02), i * .066, 0); b.rotation.y = rand(-.15, .15) + Math.PI / 2; owlBooks.add(b); }
+    owl.userData.wings.forEach(w => w.rotation.z = .95);
   } else {
     park.reset();
     Object.assign(friend, { x: START_X - 2.4, z: 0, heading: 0, v: 0 }); friendRiding = true;
@@ -197,6 +222,7 @@ const ICONS = {
   cat: '<svg viewBox="0 0 40 40"><path d="M8 34V14l5-8 4 8h6l4-8 5 8v20z" fill="#e8923a"/><circle cx="15" cy="21" r="2.6" fill="#222"/><circle cx="25" cy="21" r="2.6" fill="#222"/><path d="M17 27q3 3 6 0" stroke="#222" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
   ice: '<svg viewBox="0 0 40 40"><path d="M12 18l8 20 8-20z" fill="#d89a52"/><circle cx="20" cy="14" r="9" fill="#f3a0b0"/><circle cx="20" cy="5" r="3" fill="#b01828"/></svg>',
   friend: '<svg viewBox="0 0 40 40"><path d="M5 18q15-18 30 0" fill="#e0883a"/><circle cx="20" cy="23" r="12" fill="#3f8fa6"/><path d="M14 12l-2-8 6 6zM26 12l2-8-6 6z" fill="#f3ead6"/><circle cx="15" cy="22" r="2.6" fill="#222"/><circle cx="25" cy="22" r="2.6" fill="#222"/><path d="M15 29q5 4 10 0" stroke="#222" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  teacher: '<svg viewBox="0 0 40 40"><ellipse cx="20" cy="24" rx="12" ry="13" fill="#8a5c3c"/><circle cx="15" cy="19" r="5" fill="#f2e4cc"/><circle cx="25" cy="19" r="5" fill="#f2e4cc"/><circle cx="15" cy="19" r="2.4" fill="#222"/><circle cx="25" cy="19" r="2.4" fill="#222"/><circle cx="15" cy="19" r="5.6" fill="none" stroke="#b8902a" stroke-width="1.4"/><circle cx="25" cy="19" r="5.6" fill="none" stroke="#b8902a" stroke-width="1.4"/><path d="M18 24l2 4 2-4z" fill="#e0a030"/><path d="M10 9l3 6M30 9l-3 6" stroke="#5c3a26" stroke-width="3" stroke-linecap="round"/><rect x="12" y="30" width="16" height="4" rx="1" fill="#2f5f9a"/></svg>',
   school: '<svg viewBox="0 0 40 40"><path d="M4 18h32v18H4z" fill="#a83a2c"/><path d="M2 19L20 8l18 11z" fill="#4a4e58"/><path d="M16 4h8v8h-8z" fill="#f4f1ea"/><path d="M17 26h6v10h-6z" fill="#f4f1ea"/></svg>',
   falls: '<svg viewBox="0 0 40 40"><path d="M5 5h30v9H5z" fill="#8d8a84"/><path d="M14 13h12v19H14z" fill="#9fd0e8"/><path d="M17 15v15M23 15v15" stroke="#fff" stroke-width="2"/><ellipse cx="20" cy="33" rx="16" ry="5" fill="#6f9fb4"/></svg>',
   ranch: '<svg viewBox="0 0 40 40"><path d="M6 20L20 9l14 11v16H6z" fill="#a83a2c"/><path d="M4 21L20 8l16 13" stroke="#4a4e58" stroke-width="3" fill="none"/><path d="M15 26h10v10H15z" fill="#f4f1ea"/><path d="M15 26l10 10M25 26L15 36" stroke="#a83a2c" stroke-width="2"/></svg>',
@@ -224,7 +250,7 @@ async function parkRiders(x) {
 let bumpT = 0, wantHint = 0;
 function follow(r, tx, tz, dt) {
   const dx = tx - r.x, dz = tz - r.z, d = Math.hypot(dx, dz);
-  const want = d < .12 ? 0 : clamp(d * 2.4, 0, 7);
+  const want = d < .12 ? 0 : clamp(d * 3, 0, 12);
   r.v = (r.v || 0) + (want - (r.v || 0)) * Math.min(1, dt * 4);
   if (d < .01 || r.v < .01) return;
   const dir = Math.atan2(-dz, dx), diff = Math.abs(((dir - r.heading) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI), back = diff > 2.2 && d < 2.5;
@@ -238,12 +264,13 @@ onFrame((t, dt) => {
   if (course === 'school' && town) waveFlags(t);
   if (course === 'ranch' && park) park.update(t, dt, joey);
   if (cat) blink(cat.userData.eyes, t, cat.userData.blinkSt);
+  if (owl) animOwl(owl, t);
   if (mode === 'drive') {
     const f = fwdOf(joey.heading);
     const slope = (groundAt(joey.x + f.x * .4, joey.z + f.z * .4) - groundAt(joey.x - f.x * .4, joey.z - f.z * .4)) / .8;
-    let want = input.fwd ? 4.8 * clamp(1 - slope * 1.8, .45, 1.7) : input.back ? -2.2 : 0;
-    if (FAST && input.fwd) want = 30;
-    joey.v += (want - joey.v) * Math.min(1, dt * (Math.abs(want) > Math.abs(joey.v) ? 2.4 : 4));
+    let want = cruise ? 8.4 * clamp(1 - slope * 1.5, .5, 1.6) : 0;
+    if (FAST && cruise) want = 30;
+    joey.v += (want - joey.v) * Math.min(1, dt * (Math.abs(want) > Math.abs(joey.v) ? 1.8 : 3.5));
     if (Math.abs(joey.v) < .02 && !want) joey.v = 0;
     const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
     joey.heading += steer * 1.8 * (.45 + .55 * Math.min(1, Math.abs(joey.v) / 2.5)) * dt;
@@ -252,7 +279,7 @@ onFrame((t, dt) => {
     if (!blocked(nx, nz)) { joey.x = nx; joey.z = nz; }
     else if (!blocked(nx, joey.z)) { joey.x = nx; moved *= .7; }
     else if (!blocked(joey.x, nz)) { joey.z = nz; moved *= .7; }
-    else { moved = 0; if (Math.abs(joey.v) > 1 && t > bumpT) { SFX.bump(); bumpT = t + .6; } joey.v *= -.2; }
+    else { moved = 0; if (Math.abs(joey.v) > 1 && t > bumpT) { SFX.bump(); bumpT = t + .8; } joey.v = 0; }
     joey.wheelA += Math.sign(joey.v) * moved / WR;
     // Rosy rides beside Joey, Wazzy behind
     const fw = fwdOf(joey.heading), lf = leftOf(joey.heading);
@@ -280,14 +307,15 @@ onFrame((t, dt) => {
       const eyes = camMode === 'eyes';
       arrow.position.set(joey.x, joey.root.position.y + (eyes ? 2.6 : 3.2) + Math.sin(t * 4) * .08, joey.z).addScaledVector(fw, eyes ? 5.5 : 2.6);
       arrow.rotation.set(0, Math.atan2(-dz, dx), 0); arrow.userData.plate.rotation.set(-Math.PI / 2, 0, 0); arrow.rotation.z = eyes ? .9 : camMode === 'above' ? 0 : 1.0;
-      if (dd < 2.1) { mode = 'story'; ring.visible = arrow.visible = false; Object.keys(input).forEach(k => input[k] = false); document.querySelectorAll('[data-key]').forEach(b => b.classList.remove('on')); runStop(s.fn); }
+      if (dd < 2.1) { mode = 'story'; setCruise(false); ring.visible = arrow.visible = false; Object.keys(input).forEach(k => input[k] = false); document.querySelectorAll('[data-key]').forEach(b => b.classList.remove('on')); runStop(s.fn); }
     }
     // a gentle reminder when nobody drives for a while
-    if (input.fwd || input.back || input.left || input.right) { lastInput = t; $('#go').classList.remove('hint'); }
+    if (cruise || input.left || input.right) { lastInput = t; $('#go').classList.remove('hint'); }
     else if (t - lastInput > 9 && t > wantHint) { wantHint = t + 12; $('#go').classList.add('hint'); say('driveHint'); }
     if (mode === 'drive') driveCam(dt); // (not on the frame a stop begins: the stop has set its own shot)
   } else {
     joey.head.visible = true; setFov(40);
+    if (cam.push) { const d = V3().subVectors(cam.wantLook, cam.wantPos); cam.wantPos.addScaledVector(d, cam.push * dt); }
     const k = 1 - Math.exp(-dt * cam.speed); cam.look.lerp(cam.wantLook, k); cam.pos.lerp(cam.wantPos, k);
   }
   riders().forEach(r => { placeRider(r); poseRider(r, t); });
@@ -323,11 +351,11 @@ function waitTap(list, hintKey, hintEvery = 10000) {
 async function chooseHelmet(r, designs, line, doneLine) {
   placeRider(r); poseRider(r, clock.t); scene.updateMatrixWorld();
   const head = V3(); r.head.getWorldPosition(head);
-  frame(V3(head.x + .4, head.y + .3, r.z + .4), 6.4, .12, 5.6, r === uni ? 1.2 : 0);
+  frame(V3(head.x + .45, head.y + .35, r.z + .5), 6.8, .1, 5.8, r === uni ? 1.2 : 0, false);
   const hs = designs.map((d, i) => {
-    const h = makeHelmet(d); const p = V3(head.x - 1.35 + i * 1.35 + .4, head.y + 1.3, r.z + 1.3);
+    const h = makeHelmet(d); const p = V3(head.x - 1.12 + i * 1.12 + .45, head.y + 1.1, r.z + 1.3);
     h.position.copy(p); h.scale.setScalar(.01); scene.add(h);
-    tween(.5, k => h.scale.setScalar(.01 + k * 1.15), E.back);
+    tween(.5, k => h.scale.setScalar(.01 + k * .92), E.back);
     h.userData.spin = onFrame(t => { if (h.parent !== scene) return; h.rotation.set(.4, Math.sin(t * 1.2 + i) * .7 - Math.PI / 2, 0, 'XYZ'); h.position.y = p.y + Math.sin(t * 2 + i) * .06; });
     return h;
   });
@@ -337,11 +365,11 @@ async function chooseHelmet(r, designs, line, doneLine) {
   const id = await waitTap(hs.map((h, i) => ({ obj: h, id: i, r: .62 })), 'pickHint');
   rings.forEach(f => f());
   const pick = hs[id]; SFX.pick();
-  hs.forEach((h, i) => { offFrame(h.userData.spin); if (i !== id) tween(.35, k => h.scale.setScalar((1 - k) * 1.15 + .001)).then(() => scene.remove(h)); });
+  hs.forEach((h, i) => { offFrame(h.userData.spin); if (i !== id) tween(.35, k => h.scale.setScalar((1 - k) * .92 + .001)).then(() => scene.remove(h)); });
   const from = pick.position.clone(), fromQ = pick.quaternion.clone(), to = V3(), toQ = new THREE.Quaternion();
   wearHelmet(r, pick); pick.getWorldPosition(to); pick.getWorldQuaternion(toQ); const sc = pick.scale.x;
   scene.attach(pick); pick.position.copy(from);
-  await tween(.8, k => { pick.position.lerpVectors(from, to, k); pick.position.y += Math.sin(k * Math.PI) * .6; pick.quaternion.slerpQuaternions(fromQ, toQ, k); pick.scale.setScalar(lerp(1.15, sc, k)); });
+  await tween(.8, k => { pick.position.lerpVectors(from, to, k); pick.position.y += Math.sin(k * Math.PI) * .6; pick.quaternion.slerpQuaternions(fromQ, toQ, k); pick.scale.setScalar(lerp(.92, sc, k)); });
   wearHelmet(r, pick);
   SFX.click(); burst(to.clone().add(V3(0, .3, 0)), { n: 16 }); SFX.sparkle();
   r.bounce = 0; await tween(.4, k => r.bounce = Math.sin(k * Math.PI) * .12);
@@ -369,8 +397,12 @@ async function catStop() {
   const wig = onFrame(t => { cat.userData.tail.rotation.x = Math.sin(t * 6) * .3; cat.userData.head.rotation.z = Math.sin(t * 3) * .1; });
   const rg = glowRing(cat, .25, .55);
   say('cat');
+  // after a moment, a second angle: from under the tree, looking up at the kitty on its branch
+  const kitty = cat.position.clone().add(V3(0, .25, 0));
+  const angle2 = setTimeout(() => shot(V3(CAT_X - 1.2, .35, -3.35), kitty, { push: .03 }), FAST ? 20 : 3800);
   await waitTap([{ obj: cat, id: 'cat', r: .8 }], 'catHint');
-  clearInterval(meowing); rg(); offFrame(wig); SFX.meow();
+  clearTimeout(angle2); clearInterval(meowing); rg(); offFrame(wig); SFX.meow();
+  shot(V3(CAT_X - .4, 2.4, 7.6), V3(CAT_X - .2, 2.1, -.8), { push: .02 });
   say('catJump');
   await tween(.3, k => cat.scale.set(1 + k * .1, 1 - k * .25, 1));
   scene.updateMatrixWorld();
@@ -386,10 +418,49 @@ async function catStop() {
   cat.rotation.z = 0; SFX.hop();
   const f2 = cat.position.clone(), to2 = V3(joey.x - 2.6, .12, 2.4);
   await tween(.7, k => { cat.position.lerpVectors(f2, to2, k); cat.position.y = .12 + Math.sin(k * Math.PI) * .5; cat.rotation.y = lerp(Math.PI, Math.PI * 1.5 - .4, k); });
+  // a close look at the kitty, safe on the sidewalk
+  shot(to2.clone().add(V3(1.1, .55, 2.3)), to2.clone().add(V3(0, .3, 0)), { push: .04 });
   SFX.purr();
-  burst(cat.position.clone().add(V3(0, .6, 0)), { n: 12, tex: heartTex, colors: [0xffffff], size: .28, up: 2.5, speed: 1.2 });
+  burst(cat.position.clone().add(V3(0, .6, 0)), { n: 10, tex: heartTex, colors: [0xffffff], size: .2, up: 2, speed: .8 });
   doneStop();
   await say('catSaved'); SFX.meow();
+  await say('onward');
+}
+
+async function teacherStop() {
+  const ox = TEACH_X + 3.4, ow = owl.userData;
+  frame(V3(TEACH_X + 1.8, 1.5, -1.4), 9, .14, 9);
+  await parkRiders(TEACH_X);
+  // one wing waves hello while the other keeps hold of the books
+  const wave = onFrame(t => { ow.wings[1].rotation.set(Math.sin(t * 7) * .35 + .9, 0, -.2); });
+  const rg = glowRing(owlBooks, .12, .5);
+  const tapped = waitTap([{ obj: owlBooks, id: 'books', r: .75 }], 'booksHint');
+  await Promise.race([say('teacher'), tapped]);
+  offFrame(wave); ow.wings[1].rotation.set(0, 0, .95);
+  shot(V3(ox + 2.9, 1.45, 1.6), V3(ox - .2, 1.2, -3.0), { push: .03 }); // closer on the teacher, from up the street
+  say('teacherAsk');
+  await tapped;
+  rg();
+  // one by one, the books hop into Joey's basket
+  const basket = joey.bike.basket, books = [...owlBooks.children].reverse();
+  shot(V3(TEACH_X + 1.4, 2.6, 3.6), V3(TEACH_X + 1.6, 1.4, -1.2), { push: .02 });
+  for (let i = 0; i < books.length; i++) {
+    const b = books[i]; scene.updateMatrixWorld();
+    const from = V3(); b.getWorldPosition(from); scene.attach(b);
+    const to = V3(); basket.localToWorld(to.set(0, -.05 + i * .066, 0));
+    const q0 = b.quaternion.clone(), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand(-.2, .2), 0)).premultiply(basket.getWorldQuaternion(new THREE.Quaternion()));
+    SFX.hop();
+    await tween(.55, k => { b.position.lerpVectors(from, to, k); b.position.y += Math.sin(k * Math.PI) * 1.1; b.quaternion.slerpQuaternions(q0, q1, k); b.rotation.z += Math.sin(k * Math.PI) * .6; });
+    basket.attach(b); SFX.pop();
+  }
+  burst(V3().setFromMatrixPosition(basket.matrixWorld).add(V3(0, .4, 0)), { n: 12 });
+  doneStop();
+  await say('booksIn');
+  // the teacher flies off ahead, to be at school first
+  const p0 = owl.position.clone(), flap = onFrame(t => ow.wings.forEach((w, i) => w.rotation.set((i ? 1 : -1) * (1.1 + Math.sin(t * 16) * .9), 0, .2)));
+  SFX.whee();
+  await tween(2.2, k => { owl.position.set(p0.x + k * 14, p0.y + Math.pow(k, 1.4) * 9, p0.z - k * 6); owl.rotation.y = lerp(-Math.PI / 2, 0, Math.min(1, k * 2)); }, E.lin);
+  offFrame(flap); owl.visible = false;
   await say('onward');
 }
 
@@ -421,6 +492,7 @@ async function iceStop() {
   SFX.sparkle(); const u0 = V3(GRIP_X - HIP.x, GRIP_Y - HIP.y, GRIP_Z);
   await tween(.5, k => { uc.scale.setScalar(.01 + k); uni.handOverride[0] = u0.clone().lerp(uHand, k); }, E.back);
   await sleep(1200);
+  shot(V3(ICE_X + 1.5, 2.15, 3.3), V3(ICE_X + .35, 1.95, .7), { push: .03 });
   say('iceLick');
   for (let n = 0; n < 3; n++) {
     const rg = glowRing(mine, .1, .35);
@@ -442,25 +514,32 @@ async function iceStop() {
 
 async function friendStop() {
   const hx = FRIEND_X - 2, door = town.friendDoor;
-  frame(V3(hx + .4, 1.6, -3.4), 10.5, .18, 9.5);
+  frame(V3(hx + .4, 1.9, -3.6), 11, .18, 10);
   await parkRiders(FRIEND_X);
   const rg = glowRing(door, .7, .9);
   say('friend');
   await waitTap([{ obj: door, id: 'door', r: 1 }], 'doorHint');
   rg();
-  SFX.knock(); await sleep(900); SFX.creak();
-  await tween(.8, k => door.rotation.y = -k * 1.6);
+  SFX.knock();
+  shot(V3(hx + 2.2, 2.0, -1.4), V3(hx, 1.75, -7.0), { push: .03 }); // closer on the door
+  await sleep(900); SFX.creak();
+  await tween(.8, k => door.rotation.y = -k * 1.65);
+  // Wazzy comes out of the hallway, onto the porch
   const f = friend; f.body.visible = true;
   f.body.removeFromParent(); dyn.add(f.body);
-  const doorP = V3(hx, 1.15, -9.2 + 2 + .3), gate = V3(hx, .85, -3.3);
-  f.body.position.copy(doorP); f.body.rotation.y = -Math.PI / 2; f.walkAmt = 0;
+  const front = -9.2 + 2, inside = V3(hx, 1.16, front - .55), porch = V3(hx, 1.23, front + .75), step = V3(hx, .85, front + 2.1), gate = V3(hx, .85, -3.3);
+  f.body.position.copy(inside); f.body.rotation.y = -Math.PI / 2; f.walkAmt = 1;
   const fh = makeHelmet(HELMETS.friend); f.body.add(fh); fh.position.set(.45, .55, .32); fh.scale.setScalar(.7);
-  SFX.chime();
+  f.handOverride[0] = V3(.42, .5, .35);
+  const walk = onFrame((t, dt) => { f.walk += dt; });
+  await tween(1.2, k => { f.body.position.lerpVectors(inside, porch, k); f.body.position.y += Math.abs(Math.sin(k * 14)) * .03; }, E.lin);
+  f.walkAmt = 0; SFX.chime();
   const wave = onFrame(t => { f.handOverride[1] = V3(.3, 1.05 + Math.sin(t * 9) * .12, -.4); });
   await say('friendHi');
-  offFrame(wave); f.handOverride[1] = null; f.handOverride[0] = V3(.42, .5, .35);
-  const walk = onFrame((t, dt) => { f.walk += dt; }); f.walkAmt = 1;
-  await tween(1.8, k => { f.body.position.lerpVectors(doorP, gate, k); f.body.position.y = lerp(doorP.y, .85, Math.min(1, k * 3)) + Math.abs(Math.sin(k * 24)) * .04; }, E.lin);
+  offFrame(wave); f.handOverride[1] = null; f.walkAmt = 1;
+  frame(V3(hx + .4, 1.9, -3.6), 11, .18, 10);
+  await tween(.7, k => { f.body.position.lerpVectors(porch, step, k); f.body.position.y += Math.abs(Math.sin(k * 10)) * .03; }, E.lin);
+  await tween(1.0, k => { f.body.position.lerpVectors(step, gate, k); f.body.position.y += Math.abs(Math.sin(k * 14)) * .04; }, E.lin);
   const bikeSpot = V3(f.x - .25, .85, f.z - .55);
   await tween(.3, k => f.body.rotation.y = lerp(-Math.PI / 2, -Math.PI, k));
   await tween(.9, k => { f.body.position.lerpVectors(gate, bikeSpot, k); f.body.position.y = .85 + Math.abs(Math.sin(k * 12)) * .04; }, E.lin);
@@ -497,12 +576,42 @@ async function friendStop() {
 }
 
 async function schoolEnd() {
-  frame(V3(SCHOOL_X + 3, 3.2, -5), 17, .16, 19);
-  await parkRiders(SCHOOL_X);
+  const sx = SCHOOL_X + 4, ow = owl.userData;
+  // the teacher got here first, and waits at the entrance
+  owl.visible = true; owl.position.set(sx, .4, -7.1); owl.rotation.y = -Math.PI / 2; ow.wings.forEach(w => w.rotation.set(0, 0, .25));
+  frame(V3(sx, 3.6, -6), 17, .16, 19);
+  await parkRiders(SCHOOL_X + 3);
   doneStop();
+  say('school');
+  await sleep(1600);
+  // the bell in the tower: school is starting
+  shot(V3(sx + 3.8, 8.4, -3.2), V3(sx, 10.4, -12), { push: .05 });
   SFX.schoolBell();
   const bell = town.school.bell, swing = onFrame(t => bell.rotation.z = Math.sin(t * 9) * .45);
-  await say('school');
+  setTimeout(() => SFX.schoolBell(), 1400);
+  await say('schoolBell');
+  // the teacher at the door
+  shot(V3(sx + 4.2, 3.6, 4.8), V3(sx - .6, 1.1, -4.2), { push: .02 });
+  const wave = onFrame(t => ow.wings[0].rotation.set(-Math.sin(t * 7) * .35 - .9, 0, -.2));
+  const basket = joey.bike.basket, rg = glowRing(basket, .2, .45);
+  say('teacherWait');
+  await waitTap([{ obj: basket, id: 'basket', r: .75 }], 'teacherWait', 12000);
+  rg(); offFrame(wave); ow.wings.forEach(w => w.rotation.set(0, 0, .95));
+  // the books hop from the basket to the teacher
+  const stack = new THREE.Group(); stack.position.set(.42, .88, 0); ow.body.add(stack);
+  const books = [...basket.children].filter(c => c.isGroup).reverse();
+  shot(V3(sx + 1.2, 2.6, 4.2), V3(sx - .4, 1.4, -3), { push: .02 });
+  for (let i = 0; i < books.length; i++) {
+    const b = books[i]; scene.updateMatrixWorld();
+    const from = V3(); b.getWorldPosition(from); scene.attach(b);
+    const to = V3(); stack.localToWorld(to.set(0, i * .066, 0));
+    SFX.hop();
+    await tween(.6, k => { b.position.lerpVectors(from, to, k); b.position.y += Math.sin(k * Math.PI) * 1.3; b.rotation.z += Math.sin(k * Math.PI) * .5; });
+    stack.attach(b); b.position.set(0, i * .066, 0); b.rotation.set(0, Math.PI / 2 + rand(-.15, .15), 0); SFX.pop();
+  }
+  burst(V3(sx + .4, 2.4, -6.8), { n: 10, tex: heartTex, colors: [0xffffff], size: .22, up: 2, speed: .8 });
+  await say('booksGiven');
+  frame(V3(sx - 1, 3, -4), 16, .15, 18);
   confetti(V3(SCHOOL_X + 1, 4, -1)); confetti(V3(SCHOOL_X + 6, 4, -2)); SFX.yay();
   const hop = onFrame(t => { joey.bounce = Math.abs(Math.sin(t * 6)) * .15; uni.bounce = Math.abs(Math.sin(t * 6 + 1)) * .15; friend.bounce = Math.abs(Math.sin(t * 6 + 2)) * .15; });
   await say('yay');
@@ -524,6 +633,7 @@ async function fallsStop() {
   tween(1.1, k => { fsh.position.set(FALLS_X + lerp(1.4, -1.6, k), -.2 + Math.sin(k * Math.PI) * 2.4, -7.6); fsh.rotation.z = lerp(.9, -.9, k); }, E.lin).then(() => { fsh.visible = false; SFX.splash(); burst(V3(FALLS_X - 1.6, 0, -7.6), { n: 14, tex: glowTex, colors: [0xffffff, 0xa8d4ea], size: .25, up: 3, speed: 1.5, grav: -7 }); });
   await sleep(500); SFX.chime(); SFX.sparkle();
   await tween(1.4, k => park.rainbow.children.forEach((r, i) => r.material.opacity = clamp(k * 1.4 - i * .08, 0, .55)));
+  shot(V3(FALLS_X + 3.2, .7, -3.4), V3(FALLS_X - .3, 3.1, -10.4), { push: .03 });
   doneStop();
   await say('rainbow');
   await say('onward');
@@ -569,7 +679,7 @@ async function run(c) {
   mode = 'story'; showDrive(false); stopIdx = 0; hill = {};
   STOPS = c === 'ranch'
     ? [{ x: FALLS_X, z: .85, icon: 'falls', fn: fallsStop }, { x: RANCH_X, z: .85, icon: 'ranch', fn: ranchEnd }]
-    : [{ x: CAT_X, z: .85, icon: 'cat', fn: catStop }, { x: ICE_X, z: .85, icon: 'ice', fn: iceStop }, { x: FRIEND_X, z: .85, icon: 'friend', fn: friendStop }, { x: SCHOOL_X, z: .85, icon: 'school', fn: schoolEnd }];
+    : [{ x: CAT_X, z: .85, icon: 'cat', fn: catStop }, { x: TEACH_X, z: .85, icon: 'teacher', fn: teacherStop }, { x: ICE_X, z: .85, icon: 'ice', fn: iceStop }, { x: FRIEND_X, z: .85, icon: 'friend', fn: friendStop }, { x: SCHOOL_X, z: .85, icon: 'school', fn: schoolEnd }];
   setupTrack(); track.classList.remove('off');
   frame(V3(START_X + (c === 'ranch' ? 0 : .6), 1.6, 0), 9, .16, c === 'ranch' ? 10 : 8); snapCam();
   say(c === 'ranch' ? 'intro2' : 'intro');
@@ -579,7 +689,7 @@ async function run(c) {
   await chooseHelmet(uni, HELMETS.uni, 'helmetUni', 'uniOn');
   if (c === 'ranch') await giveHelmet(friend, HELMETS.friend, 'wazzyHelmet');
   cam.story = false; showDrive(true);
-  mode = 'drive'; lastInput = clock.t; say('go'); $('#go').classList.add('hint');
+  mode = 'drive'; setCruise(false); lastInput = clock.t; say('go'); $('#go').classList.add('hint');
 }
 document.querySelectorAll('.course').forEach(b => b.addEventListener('click', () => { if (mode !== 'title') return; audioOn(); $('#title').classList.add('hide'); run(b.dataset.c); }));
 
@@ -596,8 +706,9 @@ function loop(ms) {
   camera.position.copy(cam.pos); camera.lookAt(cam.look);
   // the sun and its shadow follow the action
   sunAt.set(joey.x, joey.root.position.y, joey.z); sun.target.position.copy(sunAt); sun.position.copy(sunAt).addScaledVector(SUN_DIR, 45);
-  renderer.render(scene, camera);
-  if (!TEST && !lowQ) { qT += dt; qN++; if (qN === 120 && qT / qN > 1 / 35) { lowQ = true; renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight); } }
+  rim.target.position.copy(sunAt); rim.position.copy(sunAt).add(V3(8, 16, -30));
+  renderFrame();
+  if (!TEST && !lowQ) { qT += dt; qN++; if (qN === 120 && qT / qN > 1 / 32) { lowQ = true; lowQuality(); } }
 }
 requestAnimationFrame(loop);
 
@@ -605,7 +716,7 @@ if (TEST) window.__bike = {
   get mode() { return mode; }, get x() { return joey.x; }, get z() { return joey.z; }, get stop() { return stopIdx; }, get targets() { return targets.map(t => t.id); },
   tap(id) { const t = targets.find(t => t.id === id); if (t) tapTarget(t); return !!t; },
   play(c = 'school') { document.querySelector(`.course[data-c="${c}"]`).click(); },
-  key(k, on) { input[k] = on; }, cam(m) { camMode = m; $('#cam').innerHTML = CAM_ICONS[m]; },
+  key(k, on) { if (k === 'fwd') setCruise(on); else input[k] = on; }, go(on) { setCruise(on); }, cam(m) { camMode = m; $('#cam').innerHTML = CAM_ICONS[m]; },
   near() { const s = STOPS[stopIdx]; joey.x = s.x - 4; joey.z = s.z; joey.heading = 0; uni.x = joey.x - 1; uni.z = -.85; if (friendRiding) { friend.x = joey.x - 3; friend.z = 0; } },
   goto(x, z, h = 0) { joey.x = x; joey.z = z; joey.heading = h; },
   census() { const out = {}; scene.traverseVisible(o => { if (!o.isMesh && !o.isSprite) return; let top = o; while (top.parent && top.parent !== scene) top = top.parent; const k = top === dyn ? 'dyn:' + (o.parent && o.parent.parent ? 'rider' : '') : (top.name || top.type) + (top.children ? top.children.length : ''); out[k] = (out[k] || 0) + 1; }); return out; },

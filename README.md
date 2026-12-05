@@ -11,8 +11,9 @@ two pictures to choose a ride. Every ride starts with helmets: Joey picks one of
 pokes out of the top). Helmets and everything else to tap can be tapped as soon as they
 appear; the voice never holds the game up.
 
-**Driving:** the green arrow goes forward, the red arrow backs up, the two arrows on the left
-steer (keyboard: arrow keys or WASD, space for the bell, C for the camera). Rosy rides
+**Driving:** tap the green arrow once and the bike rides by itself (it turns into a pause
+button; tap again to stop). The two arrows on the left steer (keyboard: up/W to go or stop,
+left/right to steer, space for the bell, C for the camera). Rosy rides
 beside Joey and Wazzy on his other side. A yellow arrow floats ahead pointing at the next
 stop, which glows as a ring of light on the ground; ride into it. The camera button (top
 right) switches between behind Joey, above Joey, and through Joey's eyes. The yellow bell
@@ -20,12 +21,16 @@ rings the bike bell.
 
 **School**, through Pinkytown (houses on both sides of the street, picket fences, a water
 tower, an ice cream parlor, a red-brick school with a bell tower and a school bus):
-- A kitty stuck in a tree: tap it; it jumps onto Joey's helmet and slides down his tail.
+- A kitty stuck in a tree, seen from the street and then from under the tree: tap it; it
+  jumps onto Joey's helmet and slides down his tail.
+- The teacher (a wise owl with glasses and a scarf) waits by the bus stop with a pile of
+  books: tap them and they hop into the basket on Joey's bike; the teacher flies ahead.
 - Ice cream: pick a flavor (strawberry, chocolate, mint chip); Rosy gets one too; tap
   three times to lick it up.
-- Joey's friend Wazzy (a triceratops): knock on the door, he comes out, puts on his
-  helmet, and everyone waits while he climbs on his bike.
-- School: the bell rings, confetti.
+- Joey's friend Wazzy (a triceratops): knock on his (dino-sized) door, he walks out, puts on
+  his helmet, and everyone waits while he climbs on his bike.
+- School: the bell in the tower rings ("School is starting!"), the teacher waits at the
+  entrance, and a tap hands over the books. Confetti.
 
 **Unicorn Ranch**, through Pinkytown Park with Wazzy along (his helmet drops onto his head
 at the start): a dirt path over rolling hills (slow uphill, fast downhill, the bikes tilt),
@@ -36,7 +41,9 @@ How it is built (`bike/`): `core.js` (renderer, sky and sunlight, textures drawn
 normal maps, materials, sound, voice), `chars.js` (bikes, characters with sculpted heads and
 blinking eyes, helmets, the kitty, ice cream, ranch unicorns), `town.js`, `park.js`, and
 `game.js` (driving, cameras, stops). Still parts are merged into a few meshes per material
-so it runs on a tablet. Same three.js copy as v2, no other dependencies. Open over http.
+so it runs on a tablet. The picture goes through ambient occlusion (N8AO, ISC licence, in
+`bike/vendor/`), a little bloom, a warm grade and SMAA anti-aliasing; a device that cannot keep
+up drops these by itself. Scenes cut between camera angles. Same three.js copy as v2, no other dependencies. Open over http.
 
 Voice lines are listed in `LINES` in `bike/game.js` and generated with the same Kokoro
 voice as the other games:
