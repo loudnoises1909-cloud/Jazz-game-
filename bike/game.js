@@ -43,7 +43,7 @@ const LINES = [
   { k: 'booksHint', t: 'Tap the books!', m: 'gentle' },
   { k: 'booksIn', t: 'Thank you! See you at school!', m: 'happy' },
   { k: 'schoolBell', t: 'Ding dong! The school bell is ringing. School is starting!', m: 'excited' },
-  { k: 'teacherWait', t: 'The teacher is waiting at the door! Tap the books, to give them to the teacher.', m: 'happy' },
+  { k: 'teacherWait', t: 'The teacher is waiting at the door! Tap the teacher, to give her the books.', m: 'happy' },
   { k: 'booksGiven', t: 'Thank you for bringing the books! Welcome to school, everybody!', m: 'celebrate' },
   { k: 'hillUp', t: 'Up, up, up the big hill! Keep pedaling!', m: 'excited' },
   { k: 'hillDown', t: 'Wheee! Down the hill we go!', m: 'celebrate' },
@@ -595,7 +595,7 @@ async function schoolEnd() {
   const wave = onFrame(t => ow.wings[0].rotation.set(-Math.sin(t * 7) * .35 - .9, 0, -.2));
   const basket = joey.bike.basket, rg = glowRing(basket, .2, .45);
   say('teacherWait');
-  await waitTap([{ obj: basket, id: 'basket', r: .75 }], 'teacherWait', 12000);
+  await waitTap([{ obj: basket, id: 'basket', r: .75 }, { obj: ow.body, id: 'teacher', r: 1.1 }], 'teacherWait', 12000); // the basket or the teacher: both hand over the books
   rg(); offFrame(wave); ow.wings.forEach(w => w.rotation.set(0, 0, .95));
   // the books hop from the basket to the teacher
   const stack = new THREE.Group(); stack.position.set(.42, .88, 0); ow.body.add(stack);
