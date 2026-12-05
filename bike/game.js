@@ -399,7 +399,7 @@ async function catStop() {
   say('cat');
   // after a moment, a second angle: from under the tree, looking up at the kitty on its branch
   const kitty = cat.position.clone().add(V3(0, .25, 0));
-  const angle2 = setTimeout(() => shot(V3(CAT_X - 1.2, .35, -3.35), kitty, { push: .03 }), FAST ? 20 : 3800);
+  const angle2 = setTimeout(() => shot(V3(CAT_X - 2.6, 1.05, -4.9), kitty, { push: .03 }), FAST ? 20 : 3800);
   await waitTap([{ obj: cat, id: 'cat', r: .8 }], 'catHint');
   clearTimeout(angle2); clearInterval(meowing); rg(); offFrame(wig); SFX.meow();
   shot(V3(CAT_X - .4, 2.4, 7.6), V3(CAT_X - .2, 2.1, -.8), { push: .02 });
