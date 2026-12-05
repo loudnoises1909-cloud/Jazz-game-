@@ -359,23 +359,77 @@ export function wearHelmet(r, h) {
 }
 
 // ───────────────────────── the kitty ─────────────────────────
+// short fur as stacked shells (as on the bats in Bat Cave): each shell a little further out, strands cut by a noise texture
+const strandTex = (() => {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), img = g.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) { const v = Math.pow(Math.random(), .5) * 255; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
+})();
+function furShells(geo, { n = 14, len = .03, den = 10, droop = .004, faceDir = null, face = 0, root = .62, tip = 1.1 } = {}) {
+  if (!geo.attributes.furUv) geo.setAttribute('furUv', geo.attributes.uv);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: !!geo.attributes.color, roughness: .85, envMapIntensity: .35 });
+  const U = { uN: { value: n }, uLen: { value: len }, uDroop: { value: droop }, uStr: { value: strandTex }, uDen: { value: den }, uFace: { value: face }, uFaceDir: { value: faceDir || V3(1, 0, 0) }, uRoot: { value: root }, uTip: { value: tip } };
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'uniform float uN, uLen, uDroop, uFace; uniform vec3 uFaceDir;\nattribute vec2 furUv;\nvarying float vLayer; varying float vMask; varying vec2 vFurUv;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float fl = float(gl_InstanceID + 1) / uN; vLayer = fl; vFurUv = furUv;
+      vMask = 1. - smoothstep(.55, .9, dot(normalize(objectNormal), uFaceDir)) * uFace * .85;
+      transformed += objectNormal * uLen * fl; transformed.y -= uDroop * fl * fl;`);
+    sh.fragmentShader = 'uniform sampler2D uStr; uniform float uDen, uRoot, uTip;\nvarying float vLayer; varying float vMask; varying vec2 vFurUv;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float hs = texture2D(uStr, vFurUv * vec2(uDen * 2., uDen)).r;
+      if (hs < vLayer || vLayer > vMask) discard;
+      diffuseColor.rgb *= mix(uRoot, uTip, vLayer);`);
+  };
+  const im = new THREE.InstancedMesh(geo, mat, n);
+  im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.raycast = () => {};
+  return im;
+}
+// the kitty: an orange tabby with a cream chest and socks, real fur, big green eyes
 export function makeCat() {
-  const g = new THREE.Group(), furC = new THREE.Color(0xe8923a), stripeC = new THREE.Color(0xb8641f), whiteC = new THREE.Color(0xfbf1e2);
-  const fur = skin(0xffffff, { vertexColors: true, roughness: .7, sheen: 1, sheenColor: new THREE.Color(0xffe0b0) });
-  const body = mesh(sculpt(v => { v.x *= 1.35; }, 32, 24, (n, c) => c.copy(furC).lerp(stripeC, Math.sin(n.x * 12) > .3 && n.y > -.2 ? .8 : 0).lerp(whiteC, sstep(-.3, -.7, n.y))), fur, 0, .2, 0, g, .19, .17, .15);
-  const head = new THREE.Group(); head.position.set(.24, .38, 0); g.add(head);
-  const hm = mesh(sculpt(v => { v.x *= 1.05; v.y *= .92; }, 32, 24, (n, c) => c.copy(furC).lerp(stripeC, Math.sin(n.y * 14) > .5 && n.y > .3 ? .8 : 0).lerp(whiteC, sstep(.5, .9, n.x) * sstep(.2, -.3, n.y))), fur, 0, 0, 0, head, .16, .15, .16);
+  const g = new THREE.Group(), furC = new THREE.Color(0xe4893a), stripeC = new THREE.Color(0xa8561c), creamC = new THREE.Color(0xf8ecd8);
+  const furM = skin(0xffffff, { vertexColors: true, roughness: .8, sheen: 1, sheenRoughness: .6, sheenColor: new THREE.Color(0xffd8a8) });
+  const plain = skin(0xe4893a, { roughness: .8, sheen: 1, sheenColor: new THREE.Color(0xffd8a8) }), cream = skin(0xf8ecd8, { roughness: .8, sheen: 1 });
+  const tabby = (n, c, k = 1) => { const band = Math.sin(n.x * 15 + Math.sin(n.z * 4) * 1.5); c.copy(furC); if (band > .35 && n.y > -.25) c.lerp(stripeC, .75 * k); };
+  // body: a long soft bean with a raised chest and rounded haunches
+  const bodyGeo = sculpt(v => { v.x *= 1.55; if (v.x > .5) v.y += (v.x - .5) * .18; if (v.x < -.6) v.y += .06; }, 48, 32,
+    (n, c) => { tabby(n, c); c.lerp(creamC, Math.max(sstep(-.15, -.65, n.y), sstep(.55, .85, n.x) * sstep(.1, -.4, n.y))); });
+  const body = mesh(bodyGeo, furM, 0, .25, 0, g, .17, .15, .13);
+  const bf = furShells(bodyGeo, { len: .16, den: 9 }); bf.position.copy(body.position); bf.scale.copy(body.scale); g.add(bf);
+  // head: round with full cheeks, a tabby M on the brow, a cream muzzle
+  const head = new THREE.Group(); head.position.set(.26, .43, 0); g.add(head);
+  const headGeo = sculpt(v => { v.y *= .9; if (v.y < .1) v.z *= 1.14; if (v.x > .55) v.x = .55 + (v.x - .55) * .6; }, 48, 36,
+    (n, c) => { c.copy(furC); if (n.y > .35 && Math.sin(n.z * 16) > .2 && n.x > -.2) c.lerp(stripeC, .8); if (n.x < -.3 && Math.sin(n.y * 12) > .3) c.lerp(stripeC, .6); c.lerp(creamC, sstep(.55, .85, n.x) * sstep(.15, -.35, n.y)); });
+  const hm = mesh(headGeo, furM, 0, 0, 0, head, .15, .14, .15);
+  const hf = furShells(headGeo, { len: .14, den: 8, face: 1, faceDir: V3(1, .1, 0).normalize() }); hf.scale.copy(hm.scale); head.add(hf);
   const eyes = [];
   for (const s of [1, -1]) {
-    const e = onSurface(hm, .1, .03, s * .5, -.03);
-    eyes.push(makeEye(head, V3(.1, .03, s * .06), V3(.8, .05, s * .55), .045, 0x7fae3a, skin(0xe8923a)));
-    const ear = mesh(G.cone, skin(0xe8923a), -.02, .15, s * .09, head, .06, .12, .04); ear.rotation.x = s * -.25;
-    mesh(G.cone, M(0xf0b0b8), -.01, .14, s * .095, head, .035, .08, .02).rotation.x = s * -.25;
-    for (let w = 0; w < 2; w++) { const wh = mesh(G.box, M(0xffffff), .15, -.04 + w * .02, s * .1, head, .004, .004, .12); wh.rotation.x = s * (.3 - w * .4); }
+    const e = onSurface(hm, .095, .035, s * .5, -.022);
+    eyes.push(makeEye(head, V3(.1, .035, s * .06), V3(.78, .08, s * .62), .05, 0x7fae2a, plain));
+    // ears with pink insides and pale tufts
+    const ear = new THREE.Group(); ear.position.set(-.01, .115, s * .085); ear.rotation.set(s * -.32, 0, .12); head.add(ear);
+    mesh(new THREE.ConeGeometry(1, 1, 3), plain, 0, .055, 0, ear, .065, .13, .035).rotation.y = Math.PI / 6;
+    mesh(new THREE.ConeGeometry(1, 1, 3), M(0xe8a0a8, { roughness: .7 }), .012, .05, 0, ear, .042, .095, .02).rotation.y = Math.PI / 6;
+    for (let i = 0; i < 3; i++) mesh(G.cone, cream, .02, .03 + i * .015, (i - 1) * .01, ear, .006, .05, .006).rotation.z = -.4;
+    // whisker pads and whiskers
+    mesh(G.sph, cream, .145, -.045, s * .028, head, .036, .03, .034);
+    for (let w = 0; w < 3; w++) strand(new THREE.CatmullRomCurve3([V3(.15, -.045 + w * .012, s * .04), V3(.19, -.04 + w * .02, s * .13), V3(.21, -.05 + w * .03, s * .22)]), .0025, .001, M(0xffffff, { roughness: .4 }), head, 6, 3).castShadow = false;
   }
-  mesh(G.sph, M(0xe88a9a, { roughness: .4 }), .165, -.02, 0, head, .02, .016, .022);
-  for (const [x, z] of [[.15, .08], [.15, -.08], [-.15, .08], [-.15, -.08]]) mesh(G.sph, skin(0xfbf1e2), x, .05, z, g, .055);
-  const tail = strand(new THREE.CatmullRomCurve3([V3(-.22, .22, 0), V3(-.38, .3, 0), V3(-.42, .5, 0), V3(-.34, .62, 0)]), .035, .02, skin(0xe8923a, { sheen: 1 }), g, 12, 6);
+  // nose and mouth
+  const nose = mesh(new THREE.ConeGeometry(1, 1, 3), M(0xd8707e, { roughness: .35, clearcoat: .5 }), .162, -.012, 0, head, .02, .022, .016); nose.rotation.set(0, Math.PI / 6, Math.PI);
+  for (const s of [1, -1]) strand(new THREE.CatmullRomCurve3([V3(.158, -.035, 0), V3(.16, -.06, s * .012), V3(.152, -.066, s * .03)]), .004, .003, M(0x5a3028), head, 6, 3);
+  mesh(G.sph, cream, .125, -.085, 0, head, .03, .02, .03); // chin
+  // legs with cream socks
+  for (const [x, z] of [[.17, .07], [.17, -.07], [-.16, .07], [-.16, -.07]]) {
+    tube(V3(x, .22, z), V3(x + .01, .04, z), .032, plain, g, new THREE.CylinderGeometry(.8, 1, 1, 12));
+    mesh(G.sph, cream, x + .02, .03, z, g, .042, .032, .04);
+  }
+  // a thick tail that curls up at the end
+  const tail = new THREE.Group(); tail.position.set(-.24, .28, 0); g.add(tail);
+  const tc = new THREE.CatmullRomCurve3([V3(0, 0, 0), V3(-.14, .05, 0), V3(-.22, .2, .02), V3(-.18, .36, .03), V3(-.1, .42, .02)]);
+  const tm = strand(tc, .042, .026, plain, tail, 20, 10);
+  const tf = furShells(tm.geometry, { len: .025, den: 6, n: 10 }); tail.add(tf); tf.material.color.set(0xe4893a);
   noTinyShadows(g, .05);
   g.userData = { head, tail, body, eyes, blinkSt: {} };
   return g;

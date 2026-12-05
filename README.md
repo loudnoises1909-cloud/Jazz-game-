@@ -22,12 +22,14 @@ rings the bike bell.
 **School**, through Pinkytown (houses on both sides of the street, picket fences, a water
 tower, an ice cream parlor, a red-brick school with a bell tower and a school bus):
 - A kitty stuck in a tree, seen from the street and then from under the tree: tap it; it
-  jumps onto Joey's helmet and slides down his tail.
+  jumps onto Joey's helmet and slides down his tail. (An orange tabby with real fur, made
+  with layered fur shells like the bats in Bat Cave.)
 - The teacher (a wise owl with glasses and a scarf) waits by the bus stop with a pile of
   books: tap them and they hop into the basket on Joey's bike; the teacher flies ahead.
 - Ice cream: pick a flavor (strawberry, chocolate, mint chip); Rosy gets one too; tap
   three times to lick it up.
-- Joey's friend Wazzy (a triceratops): knock on his (dino-sized) door, he walks out, puts on
+- Joey's friend Wazzy (a triceratops): knock on his (dino-sized) door, which opens onto his
+  hallway (wallpaper, a staircase, a picture, a lamp); he walks out, puts on
   his helmet, and everyone waits while he climbs on his bike.
 - School: the bell in the tower rings ("School is starting!"), the teacher waits at the
   entrance, and a tap hands over the books. Confetti.

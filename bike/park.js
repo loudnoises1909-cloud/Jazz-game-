@@ -1,13 +1,13 @@
 // Joey's Bike Rides: Pinkytown Park and the unicorn ranch, the second course.
 // A dirt path over rolling hills, a waterfall by a little bridge, a red barn and a paddock of unicorns.
-import { THREE, V3, rand, clamp, lerp, sstep, canvasTex, repeat, M, paint, G, mesh, tube, strand, instanced, bake, TX, signTex, tuftGeo, tuftMat, glowTex } from './core.js';
+import { THREE, V3, rand, clamp, lerp, sstep, canvasTex, repeat, M, paint, G, mesh, tube, strand, instanced, bake, bakeChunks, TX, signTex, tuftGeo, tuftMat, glowTex } from './core.js';
 import { tree, leafM, BLOBS, GREENS } from './town.js';
 import { makeHorse, COATS, makeFish, animHorse } from './chars.js';
 
-export const P_X0 = -40, P_X1 = 232, FALLS_X = 70, RANCH_X = 170, PARK_Z = 6;
+export const P_X0 = -40, P_X1 = 322, FALLS_X = 100, RANCH_X = 258, PARK_Z = 6;
 const bumpF = (x, c, w) => { const d = (x - c) / w; return Math.abs(d) < 1 ? Math.cos(d * Math.PI / 2) ** 2 : 0; };
 // the height of the path: two little bumps, one big hill, one more bump; the bridge arches over the stream
-export const pathH = x => .7 * bumpF(x, 22, 9) + .9 * bumpF(x, 42, 9) + 4.2 * bumpF(x, 110, 24) + .7 * bumpF(x, 147, 8);
+export const pathH = x => .7 * bumpF(x, 28, 10) + .9 * bumpF(x, 58, 11) + 4.2 * bumpF(x, 168, 26) + .7 * bumpF(x, 222, 9);
 export const bridgeH = x => .4 * bumpF(x, FALLS_X, 2.1);
 export const PADDOCK = { x0: RANCH_X - 5, x1: RANCH_X + 23, z0: -17.5, z1: -6.2 };
 export function parkH(x, z) {
@@ -163,7 +163,7 @@ export function buildPark() {
   }
   mesh(G.box, post, RANCH_X + 8, .3, -15.5, P, 2.4, .6, .8); mesh(G.box, M(0x6f9fb4, { roughness: .1, metalness: .2 }), RANCH_X + 8, .58, -15.5, P, 2.2, .05, .6);
   const tm = instanced(tuftGeo, tuftMat, tufts, P, false); tm.frustumCulled = false;
-  bake(P);
+  bakeChunks(P);
 
   const herd = COATS.map((cfg, i) => {
     const s = cfg.baby ? .72 : rand(1.12, 1.25);

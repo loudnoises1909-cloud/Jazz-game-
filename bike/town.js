@@ -1,9 +1,9 @@
 // Joey's Bike Rides: Pinkytown, the first course. A main street with houses on both sides, the kitty's tree,
 // the ice cream parlor, Wazzy's house and the school.
-import { THREE, V3, rand, clamp, lerp, canvasTex, repeat, M, paint, chrome, G, mesh, tube, strand, instanced, bake, TX, signTex, tuftGeo, tuftMat, heartTex } from './core.js';
+import { THREE, V3, rand, clamp, lerp, canvasTex, repeat, M, paint, chrome, G, mesh, tube, strand, instanced, bake, bakeChunks, TX, signTex, tuftGeo, tuftMat, heartTex } from './core.js';
 
-export const ROAD_W = 4.4, X0 = -40, X1 = 232;
-export const START_X = -3, CAT_X = 40, TEACH_X = 62, ICE_X = 85, FRIEND_X = 127, SCHOOL_X = 168;
+export const ROAD_W = 4.4, X0 = -40, X1 = 322;
+export const START_X = -3, CAT_X = 52, TEACH_X = 104, ICE_X = 154, FRIEND_X = 205, SCHOOL_X = 258;
 export const WAZZY_DOOR = { w: 1.25, h: 2.5 };
 export const TOWN_Z = 3.35; // how far from the middle of the road you can ride (road and sidewalks)
 const STOPS_X = [START_X, CAT_X, TEACH_X, ICE_X, FRIEND_X, SCHOOL_X + 4];
@@ -97,7 +97,12 @@ export function buildTown() {
       shutter = Math.random() < .65 ? [0x2f4f6a, 0x3a5f45, 0x7a2e2a, 0x2a2a30][Math.random() * 4 | 0] : 0, porch = Math.random() < .75, flag = Math.random() < .35, twoStory = Math.random() < .35, name, doorH = 1.36, doorW = .72, porchH = 2.28 } = o;
     const z = side * 9.2, g = new THREE.Group(); g.position.set(x, 0, z); if (side > 0) g.rotation.y = Math.PI; T.add(g);
     const H = twoStory ? h * 1.55 : h, wm = wall(color);
-    mesh(G.box, wm, 0, H / 2 + .25, 0, g, w, H, d);
+    if (o.doorHole) { // walls around a real opening (porch houses have the door in the middle)
+      const l = -o.doorW / 2, r = o.doorW / 2, top = .3 + o.doorH;
+      mesh(G.box, wm, (-w / 2 + l) / 2, H / 2 + .25, 0, g, l + w / 2, H, d);
+      mesh(G.box, wm, (w / 2 + r) / 2, H / 2 + .25, 0, g, w / 2 - r, H, d);
+      mesh(G.box, wm, 0, (top + H + .25) / 2, 0, g, o.doorW + .02, H + .25 - top, d);
+    } else mesh(G.box, wm, 0, H / 2 + .25, 0, g, w, H, d);
     mesh(G.box, M(0x8a8278, { map: TX.rock, roughness: .95 }), 0, .14, 0, g, w + .16, .3, d + .16);
     const rh = gableFront ? w * .4 : d * .48, span = gableFront ? w : d, len = gableFront ? d + .5 : w + .6;
     const rg = new THREE.Group(); rg.position.y = H + .25; if (!gableFront) rg.rotation.y = Math.PI / 2; g.add(rg);
@@ -111,7 +116,8 @@ export function buildTown() {
     mesh(G.box, chimneyM, w * .28, H + .25 + rh * .75, -.4, g, .5, rh * 1.2, .5);
     for (const s of [-1, 1]) mesh(G.box, trimM, s * (w / 2 + .01), H / 2 + .25, d / 2 + .01, g, .14, H, .08);
     const dx = porch ? 0 : -w * .18, fz = d / 2 + .02;
-    mesh(G.box, trimM, dx, .32 + doorH / 2, fz, g, doorW + .18, doorH + .14, .06);
+    if (o.doorHole) { for (const sx of [-1, 1]) mesh(G.box, trimM, dx + sx * (doorW / 2 + .05), .3 + doorH / 2, fz, g, .1, doorH + .02, .1); mesh(G.box, trimM, dx, .36 + doorH, fz, g, doorW + .3, .12, .1); }
+    else mesh(G.box, trimM, dx, .32 + doorH / 2, fz, g, doorW + .18, doorH + .14, .06);
     if (!o.noDoor) {
       mesh(G.box, paint(door), dx, .97, fz + .03, g, .72, 1.36, .05);
       for (const yy of [.7, 1.2]) for (const s of [-1, 1]) mesh(G.box, paint(new THREE.Color(door).multiplyScalar(.85).getHex()), dx + s * .17, yy, fz + .06, g, .24, .34, .02);
@@ -193,19 +199,19 @@ export function buildTown() {
     for (let i = 0; i < 5; i++) tree(T, x + rand(-s * .6, s * .6), h.position.z - side * rand(6, 12), rand(1.4, 2), { pine: Math.random() < .4 });
   }
   for (let x = X0; x < X1; x += rand(5, 9)) { tree(T, x, rand(-19, -15), rand(1, 1.4), { pine: Math.random() < .3 }); if (!nearStop(x, 13)) tree(T, x, rand(16, 20), rand(1, 1.4), { pine: Math.random() < .3 }); }
-  { const g = new THREE.Group(); g.position.set(60, 0, -36); T.add(g); const steel = M(0xb8bfc6, { metalness: .6, roughness: .4 });
+  { const g = new THREE.Group(); g.position.set(80, 0, -36); T.add(g); const steel = M(0xb8bfc6, { metalness: .6, roughness: .4 });
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) tube(V3(a * 1.6, 0, b * 1.6), V3(a * .9, 6, b * .9), .12, steel, g);
     mesh(G.cyl, M(0xe4e8ec, { metalness: .4, roughness: .4 }), 0, 7.4, 0, g, 2.6, 3, 2.6);
     mesh(G.cone, M(0xa83a32, { roughness: .6 }), 0, 9.5, 0, g, 2.8, 1.3, 2.8);
     mesh(new THREE.TorusGeometry(2.62, .05, 6, 40), steel, 0, 5.95, 0, g).rotation.x = Math.PI / 2;
     const lbl = mesh(new THREE.CylinderGeometry(2.63, 2.63, 1.1, 40, 1, true, -Math.PI * .45, Math.PI * .9), new THREE.MeshStandardMaterial({ map: signTex('PINKYTOWN', '#e4e8ec', '#b8302a', 1024, 160, 120, { weight: 700 }), roughness: .4 }), 0, 7.5, 0, g); lbl.castShadow = false;
-    const b = new THREE.Group(); b.position.set(102, 0, -36); b.rotation.y = -.3; T.add(b);
+    const b = new THREE.Group(); b.position.set(180, 0, -36); b.rotation.y = -.3; T.add(b);
     mesh(G.box, woodM(0xa83a2c), 0, 2.2, 0, b, 7, 4.4, 5);
     const tri = new THREE.Shape(); tri.moveTo(-3.6, 0); tri.lineTo(3.6, 0); tri.lineTo(0, 2.6); tri.closePath();
     mesh(new THREE.ExtrudeGeometry(tri, { depth: 5.2, bevelEnabled: false }), M(0x5c5c62), 0, 4.4, -2.6, b);
     mesh(G.box, trimM, 0, 1.5, 2.52, b, 2.6, 3, .05); mesh(G.box, woodM(0xa83a2c), 0, 1.5, 2.56, b, 2.2, 2.6, .05);
     for (const s of [-1, 1]) mesh(G.box, trimM, 0, 1.5, 2.6, b, 3.2, .12, .04).rotation.z = s * .9;
-    const chu = new THREE.Group(); chu.position.set(142, 0, 30); chu.rotation.y = Math.PI; T.add(chu);
+    const chu = new THREE.Group(); chu.position.set(232, 0, 30); chu.rotation.y = Math.PI; T.add(chu);
     mesh(G.box, wall(0xf4f1ea), 0, 2, 0, chu, 4, 4, 6); mesh(G.box, wall(0xf4f1ea), 0, 5, 2.2, chu, 1.4, 3, 1.4);
     mesh(G.cone, M(0x3e4650), 0, 7.6, 2.2, chu, 1.1, 2.4, 1.1); window_(chu, 0, 5.3, 2.92, .5, .8);
     const tri2 = new THREE.Shape(); tri2.moveTo(-2.2, 0); tri2.lineTo(2.2, 0); tri2.lineTo(0, 1.8); tri2.closePath();
@@ -243,18 +249,37 @@ export function buildTown() {
   // Wazzy's house, with a door that opens
   // a dinosaur-sized door and porch, so Wazzy walks out without bumping his head
   const DW = WAZZY_DOOR.w, DH = WAZZY_DOOR.h;
-  const fh = house(FRIEND_X - 2, -1, { color: 0xb8cfdc, roof: 0x3e4650, w: 5.4, h: 3.7, gableFront: true, porch: true, twoStory: false, shutter: 0xd8a838, flag: false, name: 'WAZZY', door: 0xd8a838, noDoor: true, doorW: DW, doorH: DH, porchH: 3.3 });
+  const fh = house(FRIEND_X - 2, -1, { color: 0xb8cfdc, roof: 0x3e4650, w: 5.4, h: 3.7, gableFront: true, porch: true, twoStory: false, shutter: 0xd8a838, flag: false, name: 'WAZZY', door: 0xd8a838, noDoor: true, doorHole: true, doorW: DW, doorH: DH, porchH: 3.3 });
   const friendDoor = new THREE.Group(); friendDoor.position.set(-DW / 2, .3, 2.1); friendDoor.userData.keep = true; fh.add(friendDoor);
   mesh(G.box, paint(0xd8a838), DW / 2, DH / 2, .02, friendDoor, DW, DH, .05);
   mesh(G.sph, M(0xd8b048, { metalness: .9, roughness: .25 }), DW - .14, DH * .47, .07, friendDoor, .045);
   for (const yy of [DH * .28, DH * .7]) for (const s of [-1, 1]) mesh(G.box, paint(0xb88a28), DW / 2 + s * DW * .23, yy, .06, friendDoor, DW * .34, DH * .27, .02);
-  // the hallway behind the door: dark, with a warm light, so the doorway has depth
-  const hall = new THREE.Group(); hall.position.set(0, .3, 2.06); fh.add(hall);
-  mesh(G.box, M(0x2a2024, { roughness: 1 }), 0, DH / 2, -.7, hall, DW + .1, DH + .05, .05);
-  for (const s of [-1, 1]) mesh(G.box, M(0x3a2e2a, { roughness: 1 }), s * (DW / 2 + .02), DH / 2, -.35, hall, .04, DH, .7);
-  mesh(G.box, M(0x3a2e2a, { roughness: 1 }), 0, DH + .02, -.35, hall, DW + .08, .04, .7);
-  mesh(G.box, woodM(0x8a6440), 0, .01, -.35, hall, DW, .02, .7);
-  mesh(G.sph, M(0xfff0c8, { emissive: 0xffd890, emissiveIntensity: 1.2 }), 0, DH - .2, -.5, hall, .08);
+  // inside the door: a little hallway with wallpaper, a wooden floor, a runner, a staircase going up, a picture and a lamp
+  const hall = new THREE.Group(); hall.position.set(0, .3, 2.0); fh.add(hall);
+  const paper = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#efe2c8'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(160,120,70,.18)';
+    for (let x = 8; x < w; x += 32) for (let y = 10; y < h; y += 28) { g.beginPath(); g.ellipse(x + (y / 28 % 2) * 16, y, 4, 7, 0, 0, 7); g.fill(); }
+    for (let x = 0; x < w; x += 32) { g.fillStyle = 'rgba(170,130,80,.12)'; g.fillRect(x + 14, 0, 4, h); } });
+  repeat(paper, 2, 2);
+  const HD = 2.4, wallM = M(0xffffff, { map: paper, roughness: .9, side: THREE.BackSide, emissive: 0x3a2a18, emissiveIntensity: .35 });
+  const room = mesh(G.box, wallM, 0, DH / 2 + .05, -HD / 2 - .02, hall, DW - .02, DH + .1, HD); room.castShadow = false;
+  const floorM = M(0xffffff, { map: repeat(TX.wood.clone(), 1, 3), color: 0xa8784c, roughness: .6, emissive: 0x2a1a0c, emissiveIntensity: .3 }); floorM.map.needsUpdate = true;
+  mesh(G.box, floorM, 0, .01, -HD / 2, hall, DW - .04, .02, HD - .02).castShadow = false;
+  mesh(G.box, M(0x8a2a2a, { roughness: .95, emissive: 0x2a0808, emissiveIntensity: .3 }), -DW * .2, .025, -HD * .45, hall, DW * .34, .01, HD * .7).castShadow = false; // runner
+  // the staircase climbs away from the door along the right wall, with a white banister
+  const stairM = M(0xb8885a, { map: TX.wood, roughness: .6, emissive: 0x2a1a0c, emissiveIntensity: .3 }), riserM = M(0xf4efe4, { roughness: .7, emissive: 0x2a2620, emissiveIntensity: .3 });
+  for (let i = 0; i < 9; i++) { const z = -.9 - i * .17, y = .1 + i * .2;
+    mesh(G.box, riserM, DW * .22, y - .1, z + .085, hall, DW * .5, .2, .02).castShadow = false;
+    mesh(G.box, stairM, DW * .22, y + .01, z, hall, DW * .52, .04, .2).castShadow = false; }
+  for (let i = 0; i < 8; i++) mesh(G.cyl, riserM, DW * -.02, .3 + i * .2, -.95 - i * .17, hall, .015, .42, .015).castShadow = false;
+  tube(V3(DW * -.02, .52, -.85), V3(DW * -.02, 2.0, -2.3), .03, M(0x6a4228, { roughness: .4 }), hall).castShadow = false;
+  mesh(G.box, M(0x6a4228, { roughness: .4 }), DW * -.02, .4, -.82, hall, .07, .8, .07).castShadow = false; // newel post
+  // a framed picture on the left wall and a warm ceiling lamp
+  mesh(G.box, M(0xb8902a, { metalness: .6, roughness: .3 }), -DW / 2 + .03, 1.45, -.9, hall, .02, .42, .52).castShadow = false;
+  mesh(G.box, M(0xffffff, { map: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#9ec8e0'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4d26a'; g.beginPath(); g.arc(92, 34, 14, 0, 7); g.fill();
+    g.fillStyle = '#6aa84f'; g.beginPath(); g.moveTo(0, 90); g.quadraticCurveTo(50, 55, 128, 85); g.lineTo(128, 128); g.lineTo(0, 128); g.fill(); g.fillStyle = '#3f8fa6'; g.beginPath(); g.ellipse(52, 80, 16, 10, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(68, 70, 8, 7, 0, 0, 7); g.fill(); }), emissive: 0x333333, emissiveIntensity: .5 }), -DW / 2 + .045, 1.45, -.9, hall, .01, .34, .44).castShadow = false;
+  mesh(G.sph, M(0xfff0c8, { emissive: 0xffd890, emissiveIntensity: 1.6 }), 0, DH - .12, -.7, hall, .1, .07, .1).castShadow = false;
+  const hl = new THREE.PointLight(0xffd8a0, 2.2, 3.2, 1.6); hl.position.set(0, DH - .3, -.8); hall.add(hl);
+  hall.userData.keep = true;
 
   // the bench where the teacher waits, with a little bus-stop sign
   { const g = new THREE.Group(); g.position.set(TEACH_X + 2.1, 0, -3.15); T.add(g); const iron = M(0x1f2a26, { metalness: .5, roughness: .45 });
@@ -313,6 +338,6 @@ export function buildTown() {
   for (let i = 0; i < 2200; i++) { const x = rand(X0 - 10, X1 + 10), s = Math.random() < .5 ? -1 : 1, z = s * rand(4, 16); tufts.push([x, 0, z, rand(.25, .45), rand(.16, .3), rand(.25, .45), rand(0, 6), [0xffffff, 0xe8f0d8, 0xd8e8c0][i % 3]]); }
   instanced(G.box, M(0xf6f3ec, { roughness: .6 }), pickets, T);
   const tm = instanced(tuftGeo, tuftMat, tufts, T, false); tm.frustumCulled = false;
-  bake(T);
+  bakeChunks(T);
   return { group: T, catSpot: CAT_SPOT, friendDoor, school, colliders };
 }

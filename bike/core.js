@@ -258,6 +258,21 @@ export function bake(group) {
   });
 }
 
+// bake in sections along the street, so the camera only draws the sections it can see; long things (road, ground) in one piece
+export function bakeChunks(group, size = 36) {
+  group.updateMatrixWorld(true);
+  const chunks = new Map(), whole = new THREE.Group(), box = new THREE.Box3(), c = V3(), sz = V3();
+  [...group.children].forEach(o => {
+    if (o.isInstancedMesh || o.userData.keep) return;
+    box.setFromObject(o); box.getSize(sz); box.getCenter(c);
+    if (!isFinite(sz.x) || sz.x > size * 1.2) { whole.add(o); return; }
+    const k = Math.floor(c.x / size); if (!chunks.has(k)) { const g = new THREE.Group(); g.userData.cull = true; chunks.set(k, g); }
+    chunks.get(k).add(o);
+  });
+  group.add(whole); bake(whole);
+  chunks.forEach(g => { group.add(g); bake(g); });
+}
+
 // ───────────────────────── textures drawn in code ─────────────────────────
 export const TX = {};
 TX.asphalt = repeat(canvasTex(512, 512, (g, w, h) => {

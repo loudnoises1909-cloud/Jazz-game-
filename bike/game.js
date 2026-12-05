@@ -205,7 +205,7 @@ function buildCast(c) {
     cat = makeCat(); cat.position.copy(town.catSpot); cat.rotation.y = -Math.PI / 2 + .3; dyn.add(cat);
     town.friendDoor.rotation.y = 0;
     owl = makeOwl(); owl.position.set(TEACH_X + 3.4, .12, -3.0); owl.rotation.y = -Math.PI / 2; dyn.add(owl);
-    owlBooks = new THREE.Group(); owlBooks.position.set(.42, .88, 0); owl.userData.body.add(owlBooks);
+    owlBooks = new THREE.Group(); owlBooks.position.set(.66, .8, 0); owl.userData.body.add(owlBooks);
     for (let i = 0; i < 4; i++) { const b = makeBook(i); b.position.set(rand(-.02, .02), i * .066, 0); b.rotation.y = rand(-.15, .15) + Math.PI / 2; owlBooks.add(b); }
     owl.userData.wings.forEach(w => w.rotation.z = .95);
   } else {
@@ -235,8 +235,8 @@ function setupTrack() {
 const doneStop = () => STOPS[stopIdx] && STOPS[stopIdx].el.classList.add('done');
 
 // drive the three riders into their places for a scene (Joey at x, facing along the street)
-async function parkRiders(x) {
-  const slots = [[joey, x, .85], [uni, x + 1.5, -.85]]; if (friendRiding) slots.push([friend, x - 2.4, 0]);
+async function parkRiders(x, uniDx = 1.5) {
+  const slots = [[joey, x, .85], [uni, x + uniDx, -.85]]; if (friendRiding) slots.push([friend, x - 2.4, 0]);
   const from = slots.map(([r]) => [r.x, r.z, r.heading]);
   await tween(1.2, k => slots.forEach(([r, tx, tz], i) => {
     const [x0, z0, h0] = from[i], px = r.x, pz = r.z;
@@ -268,7 +268,7 @@ onFrame((t, dt) => {
   if (mode === 'drive') {
     const f = fwdOf(joey.heading);
     const slope = (groundAt(joey.x + f.x * .4, joey.z + f.z * .4) - groundAt(joey.x - f.x * .4, joey.z - f.z * .4)) / .8;
-    let want = cruise ? 8.4 * clamp(1 - slope * 1.5, .5, 1.6) : 0;
+    let want = cruise ? 10.5 * clamp(1 - slope * 1.4, .5, 1.5) : 0;
     if (FAST && cruise) want = 30;
     joey.v += (want - joey.v) * Math.min(1, dt * (Math.abs(want) > Math.abs(joey.v) ? 1.8 : 3.5));
     if (Math.abs(joey.v) < .02 && !want) joey.v = 0;
@@ -294,8 +294,8 @@ onFrame((t, dt) => {
       if (d < 1.05 && d > 1e-4) { const p = (1.05 - d) / d; if (!blocked(b.x + dx * p, b.z + dz * p)) { b.x += dx * p; b.z += dz * p; } }
     }
     if (course === 'ranch') {
-      if (!hill.up && joey.x > 90 && joey.x < 110) { hill.up = true; say('hillUp'); }
-      if (!hill.down && joey.x > 111 && joey.x < 125) { hill.down = true; say('hillDown'); SFX.whee(); }
+      if (!hill.up && joey.x > 146 && joey.x < 166) { hill.up = true; say('hillUp'); }
+      if (!hill.down && joey.x > 169 && joey.x < 185) { hill.down = true; say('hillDown'); SFX.whee(); }
     }
     // the next stop: a glowing ring there, and an arrow pointing the way
     const s = STOPS[stopIdx];
@@ -430,7 +430,7 @@ async function catStop() {
 async function teacherStop() {
   const ox = TEACH_X + 3.4, ow = owl.userData;
   frame(V3(TEACH_X + 1.8, 1.5, -1.4), 9, .14, 9);
-  await parkRiders(TEACH_X);
+  await parkRiders(TEACH_X, -2.2);
   // one wing waves hello while the other keeps hold of the books
   const wave = onFrame(t => { ow.wings[1].rotation.set(Math.sin(t * 7) * .35 + .9, 0, -.2); });
   const rg = glowRing(owlBooks, .12, .5);
@@ -443,7 +443,7 @@ async function teacherStop() {
   rg();
   // one by one, the books hop into Joey's basket
   const basket = joey.bike.basket, books = [...owlBooks.children].reverse();
-  shot(V3(TEACH_X + 1.4, 2.6, 3.6), V3(TEACH_X + 1.6, 1.4, -1.2), { push: .02 });
+  shot(V3(TEACH_X + 1.4, 2.2, 6.6), V3(TEACH_X + 1.6, 1.15, -1.0), { push: .01 });
   for (let i = 0; i < books.length; i++) {
     const b = books[i]; scene.updateMatrixWorld();
     const from = V3(); b.getWorldPosition(from); scene.attach(b);
@@ -580,7 +580,7 @@ async function schoolEnd() {
   // the teacher got here first, and waits at the entrance
   owl.visible = true; owl.position.set(sx, .4, -7.1); owl.rotation.y = -Math.PI / 2; ow.wings.forEach(w => w.rotation.set(0, 0, .25));
   frame(V3(sx, 3.6, -6), 17, .16, 19);
-  await parkRiders(SCHOOL_X + 3);
+  await parkRiders(SCHOOL_X + 3, -2.2);
   doneStop();
   say('school');
   await sleep(1600);
@@ -591,16 +591,16 @@ async function schoolEnd() {
   setTimeout(() => SFX.schoolBell(), 1400);
   await say('schoolBell');
   // the teacher at the door
-  shot(V3(sx + 4.2, 3.6, 4.8), V3(sx - .6, 1.1, -4.2), { push: .02 });
+  shot(V3(sx + 1.0, 3.0, 6.0), V3(sx - .4, 1.0, -3.6), { push: .01 });
   const wave = onFrame(t => ow.wings[0].rotation.set(-Math.sin(t * 7) * .35 - .9, 0, -.2));
   const basket = joey.bike.basket, rg = glowRing(basket, .2, .45);
   say('teacherWait');
   await waitTap([{ obj: basket, id: 'basket', r: .75 }, { obj: ow.body, id: 'teacher', r: 1.1 }], 'teacherWait', 12000); // the basket or the teacher: both hand over the books
   rg(); offFrame(wave); ow.wings.forEach(w => w.rotation.set(0, 0, .95));
   // the books hop from the basket to the teacher
-  const stack = new THREE.Group(); stack.position.set(.42, .88, 0); ow.body.add(stack);
+  const stack = new THREE.Group(); stack.position.set(.66, .8, 0); ow.body.add(stack);
   const books = [...basket.children].filter(c => c.isGroup).reverse();
-  shot(V3(sx + 1.2, 2.6, 4.2), V3(sx - .4, 1.4, -3), { push: .02 });
+  shot(V3(sx + .6, 2.8, 6.4), V3(sx - .5, 1.1, -3.4), { push: .01 });
   for (let i = 0; i < books.length; i++) {
     const b = books[i]; scene.updateMatrixWorld();
     const from = V3(); b.getWorldPosition(from); scene.attach(b);
@@ -682,8 +682,8 @@ async function run(c) {
     : [{ x: CAT_X, z: .85, icon: 'cat', fn: catStop }, { x: TEACH_X, z: .85, icon: 'teacher', fn: teacherStop }, { x: ICE_X, z: .85, icon: 'ice', fn: iceStop }, { x: FRIEND_X, z: .85, icon: 'friend', fn: friendStop }, { x: SCHOOL_X, z: .85, icon: 'school', fn: schoolEnd }];
   setupTrack(); track.classList.remove('off');
   frame(V3(START_X + (c === 'ranch' ? 0 : .6), 1.6, 0), 9, .16, c === 'ranch' ? 10 : 8); snapCam();
-  say(c === 'ranch' ? 'intro2' : 'intro');
-  await sleep(FAST ? 50 : 3200);
+  await say(c === 'ranch' ? 'intro2' : 'intro');
+  await sleep(700);
   // helmets first, every ride
   await chooseHelmet(joey, HELMETS.joey, 'helmetJoey', 'helmetOn');
   await chooseHelmet(uni, HELMETS.uni, 'helmetUni', 'uniOn');
