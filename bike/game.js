@@ -853,7 +853,7 @@ async function groceryStop() {
   await walkTo(joey, [hip(GROCERY_X + .8, -1.5), hip(door.x, -4.7, gy)]);
   await turnBody(joey, Math.PI / 2);
   shot(V3(GROCERY_X + 3.6, 1.9, -1.3), V3(door.x - .1, 1.45, door.z - .2), { push: .02 });
-  const gu = grocer.userData, milk = gu.milk, rg = glowRing(milk, .15, .4);
+  const gu = grocer.userData, milk = gu.milk, rg = glowRing(milk, .15, .17);
   const wave = onFrame(t => gu.wings[1].rotation.set(Math.sin(t * 7) * .35 + .9, 0, -.2));
   say('grocerHi');
   await waitTap([{ obj: milk, id: 'milk', r: .55 }, { obj: gu.body, id: 'grocer', r: 1.0 }], 'milkHint');

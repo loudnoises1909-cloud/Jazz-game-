@@ -494,9 +494,9 @@ const featherN = repeat(normalTex(128, 128, (g, w, h) => { g.fillStyle = '#60606
   for (let r = 0; r < 10; r++) for (let c = -1; c < 9; c++) { const x = c * 16 + (r % 2) * 8, y = r * 14; const gr = g.createRadialGradient(x + 8, y + 2, 0, x + 8, y + 2, 11); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.85, '#808080'); gr.addColorStop(1, '#303030'); g.fillStyle = gr; g.beginPath(); g.arc(x + 8, y + 2, 10, 0, Math.PI); g.fill(); } }, 1.6), 4, 4);
 export function makeOwl(o = {}) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const brown = new THREE.Color(o.grocer ? 0x8a7a68 : 0x8a5c3c), cream = new THREE.Color(0xf0e0c4), dark = new THREE.Color(o.grocer ? 0x5a4e44 : 0x5c3a26);
+  const brown = new THREE.Color(o.grocer ? 0xa07850 : 0x8a5c3c), cream = new THREE.Color(0xf0e0c4), dark = new THREE.Color(o.grocer ? 0x6a4a30 : 0x5c3a26);
   const fv = skin(0xffffff, { vertexColors: true, roughness: .75, sheen: 1, sheenColor: new THREE.Color(0xffe6c8), normalMap: featherN, normalScale: new THREE.Vector2(.14, .14) });
-  const fb = skin(o.grocer ? 0x766656 : 0x7a4e32, { roughness: .75, normalMap: featherN, normalScale: new THREE.Vector2(.25, .25) });
+  const fb = skin(o.grocer ? 0x8a6444 : 0x7a4e32, { roughness: .75, normalMap: featherN, normalScale: new THREE.Vector2(.25, .25) });
   mesh(sculpt(v => { v.y *= 1.22; if (v.y < 0) { v.x *= 1.1; v.z *= 1.1; } }, 48, 36, (n, c) => c.copy(brown).lerp(cream, sstep(.15, .6, n.x) * (1 - sstep(.5, .9, Math.abs(n.z))) * sstep(.75, .2, n.y)).lerp(dark, sstep(.5, .95, n.y) * .5)), fv, 0, .78, 0, body, .52, .56, .5);
   const head = new THREE.Group(); head.position.set(.04, 1.48, 0); body.add(head);
   mesh(sculpt(v => { v.z *= 1.1; v.y *= .88; if (v.y > .5) v.y += (Math.abs(v.z) > .5 ? .08 : 0); }, 48, 36, (n, c) => c.copy(brown).lerp(dark, sstep(.4, .9, n.y) * .6)), fv, 0, 0, 0, head, .44, .42, .46);
@@ -515,10 +515,14 @@ export function makeOwl(o = {}) {
   const beak = mesh(G.cone, M(0xe0a030, { roughness: .35 }), .47, -.12, 0, head, .05, .14, .05); beak.rotation.z = Math.PI * .82;
   if (o.grocer) {
     // an old-time grocer's bib apron (white with thin blue stripes), a red bow tie and a folded paper cap
-    const apronTex = canvasTex(128, 128, (gg, w, h) => { gg.fillStyle = '#f6f3ea'; gg.fillRect(0, 0, w, h); gg.fillStyle = '#5a7ab8'; for (let x = 4; x < w; x += 12) gg.fillRect(x, 0, 2, h); });
-    const ap = skin(0xffffff, { map: apronTex, roughness: .9, sheen: .5, sheenColor: new THREE.Color(0xffffff) });
+    const apronTex = canvasTex(256, 256, (gg, w, h) => { gg.fillStyle = '#fbfaf5'; gg.fillRect(0, 0, w, h); gg.fillStyle = '#2f5aa8'; for (let x = 6; x < w; x += 18) gg.fillRect(x, 0, 4, h);
+      for (let i = 0; i < 2500; i++) { gg.fillStyle = `rgba(0,0,0,${rand(0, .05)})`; gg.fillRect(rand(0, w), rand(0, h), 1, 1); } });
+    repeat(apronTex, 2, 2);
+    const ap = M(0xffffff, { map: apronTex, roughness: .95, emissive: 0xffffff, emissiveMap: apronTex, emissiveIntensity: .28 });
     mesh(sculpt(v => { v.x = Math.max(v.x, .1) ; v.z *= 1.0; }, 36, 28), ap, .07, .7, 0, body, .5, .5, .43);
     mesh(G.rbox, ap, .38, 1.06, 0, body, .08, .24, .3);
+    mesh(new THREE.TorusGeometry(.5, .02, 6, 40, Math.PI), M(0x2f5aa8, { roughness: .9 }), .12, .32, 0, body, 1, .5, .86).rotation.set(Math.PI / 2, 0, -Math.PI / 2); // hem
+    mesh(G.rbox, ap, .52, .62, .12, body, .04, .16, .2); mesh(G.box, M(0x2f5aa8), .545, .7, .12, body, .01, .02, .2); // pocket
     for (const sd of [1, -1]) tube(V3(.4, 1.17, sd * .13), V3(.05, 1.25, sd * .4), .02, ap, body);
     const bow = M(0xb8242c, { roughness: .5 });
     for (const sd of [1, -1]) { const b = mesh(G.cone, bow, .46, 1.18, sd * .07, body, .05, .1, .035); b.rotation.x = sd * Math.PI / 2; }
