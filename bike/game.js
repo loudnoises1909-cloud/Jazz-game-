@@ -3,15 +3,15 @@
 // Unicorn Ranch: through Pinkytown Park, up and down hills, a waterfall, then the ranch.
 import { THREE, TEST, FAST, $, rand, clamp, lerp, V3, E, sleep, lerpAngle, renderer, scene, camera, onResize, sun, rim, SUN_DIR, paint, G, mesh, glowTex, heartTex, renderFrame, lowQuality,
   SFX, audioOn, say, setLines, tween, onFrame, offFrame, runFrame, clock, burst, confetti } from './core.js';
-import { makeRider, poseRider, makeHelmet, wearHelmet, HELMETS, makeCat, makeCone, FLAVORS, HIP, GRIP_X, GRIP_Y, GRIP_Z, WR, blink, makeOwl, animOwl, makeBook } from './chars.js';
+import { makeRider, poseRider, makeHelmet, wearHelmet, HELMETS, makeCat, makeCone, FLAVORS, HIP, SEAT, GRIP_X, GRIP_Y, GRIP_Z, WR, blink, makeOwl, animOwl, makeBook, setWet, makeMilk, makeTowel } from './chars.js';
 import { buildTown, waveFlags, START_X, CAT_X, TEACH_X, ICE_X, FRIEND_X, SCHOOL_X, TOWN_Z, X0, X1, WAZZY_DOOR } from './town.js';
-import { buildPark, parkGround, parkBlocked, FALLS_X, RANCH_X, PADDOCK } from './park.js';
+import { buildPark, parkGround, parkBlocked, parkH, bridgeH, FALLS_X, RANCH_X, GROCERY_X, PSCHOOL_X, LEDGE, GATE_X, PADDOCK } from './park.js';
 
 // ───────────────────────── voice lines ─────────────────────────
 // m = moods, used for the pace when the lines are generated (tools/generate-bike-voice.py)
 const LINES = [
   { k: 'intro', t: "Good morning, Joey! It's time to ride to school, with Rosy!", m: 'happy' },
-  { k: 'intro2', t: 'Good morning, Joey! Today, Joey, Rosy and Wazzy are riding through the magical park, all the way to the unicorn ranch!', m: 'happy' },
+  { k: 'intro2', t: 'Good morning, Joey! Today, Joey, Rosy and Wazzy are riding through the magical park, past the unicorn ranch, all the way to school!', m: 'happy' },
   { k: 'helmetJoey', t: 'But wait! Joey, you need to wear your helmet! Which helmet do you want?', m: 'question' },
   { k: 'helmetOn', t: 'Click! Helmet on. Safe and snug!', m: 'happy' },
   { k: 'helmetUni', t: 'Rosy needs a helmet too! Which one for Rosy?', m: 'question' },
@@ -47,12 +47,23 @@ const LINES = [
   { k: 'booksGiven', t: 'Thank you for bringing the books! Welcome to school, everybody!', m: 'celebrate' },
   { k: 'hillUp', t: 'Up, up, up the big hill! Keep pedaling!', m: 'excited' },
   { k: 'hillDown', t: 'Wheee! Down the hill we go!', m: 'celebrate' },
-  { k: 'falls', t: 'Look! A big waterfall! Tap the water!', m: 'excited' },
-  { k: 'fallsHint', t: 'Tap the waterfall!', m: 'gentle' },
-  { k: 'rainbow', t: 'Splash! A rainbow! How magical!', m: 'celebrate' },
-  { k: 'ranch', t: 'We made it to the unicorn ranch! So many unicorns! Tap the unicorns, to say hello!', m: 'excited' },
-  { k: 'ranchHint', t: 'Tap a unicorn, to say hello!', m: 'gentle' },
-  { k: 'ranchYay', t: 'Hooray! The unicorns are so happy to see Rosy! Great job, Joey!', m: 'celebrate' },
+  { k: 'fallsJump', t: 'Look at the big waterfall! Joey wants to jump in! First, the helmet comes off.', m: 'excited' },
+  { k: 'tapJump', t: 'Joey is at the top! Tap Joey, to jump!', m: 'excited' },
+  { k: 'jumpHint', t: 'Tap Joey, to jump in the water!', m: 'gentle' },
+  { k: 'splash', t: 'Splash! Oh no, Rosy and Wazzy got all wet too!', m: 'celebrate' },
+  { k: 'towel', t: 'Joey is soaking wet! Tap the towel, to dry him off!', m: 'happy' },
+  { k: 'towelHint', t: 'Tap the towel!', m: 'gentle' },
+  { k: 'dry', t: "All dry! Now, put Joey's helmet back on. Tap the helmet!", m: 'happy' },
+  { k: 'helmetHint', t: 'Tap the helmet!', m: 'gentle' },
+  { k: 'helmetBack', t: 'Click! Helmet on. Back on the road!', m: 'happy' },
+  { k: 'ranch', t: 'We made it to the unicorn ranch! Look, two horses are ready to ride. A pink one for Joey, and a yellow one for Wazzy!', m: 'excited' },
+  { k: 'horseHint', t: 'Tap the pink horse, to climb on!', m: 'gentle' },
+  { k: 'horseOn', t: 'Giddy up! Joey rides the pink horse, and Wazzy the yellow one. Rosy keeps riding the bike!', m: 'celebrate' },
+  { k: 'grocery', t: "Here's the grocery store. Mama needs some milk! Let's get some.", m: 'happy' },
+  { k: 'grocerHi', t: 'Good morning! Fresh milk for Mama? Tap the milk!', m: 'happy' },
+  { k: 'milkHint', t: 'Tap the milk!', m: 'gentle' },
+  { k: 'milkGot', t: "Here's your milk. Say hello to Mama!", m: 'happy' },
+  { k: 'milkBag', t: "Into the saddle bag it goes. Now, let's ride to school!", m: 'excited' },
 ];
 setLines(LINES);
 
@@ -161,7 +172,8 @@ function driveCam(dt) {
   }
   setFov(40);
   const tall = camera.aspect < .8 ? 1.55 : 1;
-  if (camMode === 'behind') { cam.wantPos.set(joey.x, gy + 3.1 * tall, joey.z).addScaledVector(f, -6.6 * tall); cam.wantLook.set(joey.x, gy + 1.3, joey.z).addScaledVector(f, 3.5); }
+  const up = joey.horse ? .9 : 0;
+  if (camMode === 'behind') { cam.wantPos.set(joey.x, gy + up + 3.1 * tall, joey.z).addScaledVector(f, -6.6 * tall); cam.wantLook.set(joey.x, gy + 1.3, joey.z).addScaledVector(f, 3.5); }
   else { cam.wantPos.set(joey.x, gy + 10.5 * tall, joey.z).addScaledVector(f, -4.5 * tall); cam.wantLook.set(joey.x, gy + .4, joey.z).addScaledVector(f, 1.6); }
   if (course === 'school') cam.wantPos.z = clamp(cam.wantPos.z, -6.5, 6.5);
   cam.wantPos.y = Math.max(cam.wantPos.y, groundAt(cam.wantPos.x, cam.wantPos.z) + 1.2);
@@ -184,12 +196,12 @@ arrow.scale.setScalar(.75);
 
 // ───────────────────────── the riders ─────────────────────────
 let dyn = new THREE.Group(); scene.add(dyn);
-let joey, uni, friend, cat, owl = null, owlBooks = null, friendRiding = false, mode = 'title';
+let joey, uni, friend, cat, owl = null, owlBooks = null, grocer = null, pteacher = null, friendRiding = false, mode = 'title';
 const riders = () => [joey, uni, friend];
 function placeRider(r) {
-  const y = r.onBike ? groundAt(r.x, r.z) : 0, f = fwdOf(r.heading);
+  const y = groundAt(r.x, r.z), f = fwdOf(r.heading);
   r.root.position.set(r.x, y, r.z); r.root.rotation.y = r.heading;
-  if (r.onBike) { const s = (groundAt(r.x + f.x * .45, r.z + f.z * .45) - groundAt(r.x - f.x * .45, r.z - f.z * .45)) / .9; r.root.rotation.z = Math.atan(s); } else r.root.rotation.z = 0;
+  if (r.onBike || r.horse) { const s = (groundAt(r.x + f.x * .45, r.z + f.z * .45) - groundAt(r.x - f.x * .45, r.z - f.z * .45)) / .9; r.root.rotation.z = Math.atan(s); } else r.root.rotation.z = 0;
 }
 function buildCast(c) {
   course = c; showWorld(c);
@@ -197,7 +209,7 @@ function buildCast(c) {
   joey = makeRider('joey', 0xc8302a); uni = makeRider('uni', 0x2a8f94); friend = makeRider('friend', 0xe8862a);
   [joey, uni, friend].forEach(r => dyn.add(r.root));
   Object.assign(joey, { x: START_X, z: .85, heading: 0, v: 0 }); Object.assign(uni, { x: START_X + 1.5, z: -.85, heading: 0, v: 0 });
-  extraColliders = []; cat = null; owl = null;
+  extraColliders = []; cat = null; owl = null; grocer = null; pteacher = null;
   if (c === 'school') {
     // Wazzy waits inside his house; his bike leans on the sidewalk
     Object.assign(friend, { x: FRIEND_X - 3.6, z: -2.75, heading: 0, v: 0 }); friend.onBike = false; friend.body.visible = false; friendRiding = false;
@@ -210,6 +222,11 @@ function buildCast(c) {
     owl.userData.wings.forEach(w => w.rotation.z = .95);
   } else {
     park.reset();
+    // the grocer, with a bottle of milk, at the store's door; the teacher at the country school
+    grocer = makeOwl({ grocer: true }); grocer.position.copy(park.store.door); grocer.rotation.y = -Math.PI / 2; dyn.add(grocer);
+    const milk = makeMilk(); milk.position.set(.66, .74, 0); milk.scale.setScalar(1.6); grocer.userData.body.add(milk); grocer.userData.milk = milk;
+    grocer.userData.wings.forEach(w => w.rotation.z = .95);
+    pteacher = makeOwl(); pteacher.position.copy(park.pschool.door); pteacher.rotation.y = -Math.PI / 2; dyn.add(pteacher);
     Object.assign(friend, { x: START_X - 2.4, z: 0, heading: 0, v: 0 }); friendRiding = true;
   }
   riders().forEach(placeRider);
@@ -225,7 +242,8 @@ const ICONS = {
   teacher: '<svg viewBox="0 0 40 40"><ellipse cx="20" cy="24" rx="12" ry="13" fill="#8a5c3c"/><circle cx="15" cy="19" r="5" fill="#f2e4cc"/><circle cx="25" cy="19" r="5" fill="#f2e4cc"/><circle cx="15" cy="19" r="2.4" fill="#222"/><circle cx="25" cy="19" r="2.4" fill="#222"/><circle cx="15" cy="19" r="5.6" fill="none" stroke="#b8902a" stroke-width="1.4"/><circle cx="25" cy="19" r="5.6" fill="none" stroke="#b8902a" stroke-width="1.4"/><path d="M18 24l2 4 2-4z" fill="#e0a030"/><path d="M10 9l3 6M30 9l-3 6" stroke="#5c3a26" stroke-width="3" stroke-linecap="round"/><rect x="12" y="30" width="16" height="4" rx="1" fill="#2f5f9a"/></svg>',
   school: '<svg viewBox="0 0 40 40"><path d="M4 18h32v18H4z" fill="#a83a2c"/><path d="M2 19L20 8l18 11z" fill="#4a4e58"/><path d="M16 4h8v8h-8z" fill="#f4f1ea"/><path d="M17 26h6v10h-6z" fill="#f4f1ea"/></svg>',
   falls: '<svg viewBox="0 0 40 40"><path d="M5 5h30v9H5z" fill="#8d8a84"/><path d="M14 13h12v19H14z" fill="#9fd0e8"/><path d="M17 15v15M23 15v15" stroke="#fff" stroke-width="2"/><ellipse cx="20" cy="33" rx="16" ry="5" fill="#6f9fb4"/></svg>',
-  ranch: '<svg viewBox="0 0 40 40"><path d="M6 20L20 9l14 11v16H6z" fill="#a83a2c"/><path d="M4 21L20 8l16 13" stroke="#4a4e58" stroke-width="3" fill="none"/><path d="M15 26h10v10H15z" fill="#f4f1ea"/><path d="M15 26l10 10M25 26L15 36" stroke="#a83a2c" stroke-width="2"/></svg>',
+  ranch: '<svg viewBox="0 0 40 40"><path d="M13 36l2-14q-5-3-4-10l7-6 4-3 2 4q6 2 8 9l2 9-5 2-4-6-2 19z" fill="#f2a2c2"/><path d="M18 6q-6 5-5 14l4-6z" fill="#d8487e"/><circle cx="27" cy="13" r="1.8" fill="#222"/></svg>',
+  grocery: '<svg viewBox="0 0 40 40"><path d="M15 4h10v5l3 5v22H12V14l3-5z" fill="#f6f3ea" stroke="#9ab" stroke-width="1"/><path d="M15 3h10v4H15z" fill="#c8302a"/><path d="M12 20h16v8H12z" fill="#2f5f9a"/><text x="20" y="26.5" font-size="6" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="700">MILK</text></svg>',
 };
 function setupTrack() {
   track.querySelectorAll('.stop').forEach(e => e.remove());
@@ -236,7 +254,7 @@ const doneStop = () => STOPS[stopIdx] && STOPS[stopIdx].el.classList.add('done')
 
 // drive the three riders into their places for a scene (Joey at x, facing along the street)
 async function parkRiders(x, uniDx = 1.5) {
-  const slots = [[joey, x, .85], [uni, x + uniDx, -.85]]; if (friendRiding) slots.push([friend, x - 2.4, 0]);
+  const slots = [[joey, x, .85], [uni, x + uniDx, -.85]]; if (friendRiding) slots.push([friend, x - (friend.horse ? 4.2 : 2.4), friend.horse ? -.4 : 0]);
   const from = slots.map(([r]) => [r.x, r.z, r.heading]);
   await tween(1.2, k => slots.forEach(([r, tx, tz], i) => {
     const [x0, z0, h0] = from[i], px = r.x, pz = r.z;
@@ -265,6 +283,11 @@ onFrame((t, dt) => {
   if (course === 'ranch' && park) park.update(t, dt, joey);
   if (cat) blink(cat.userData.eyes, t, cat.userData.blinkSt);
   if (owl) animOwl(owl, t);
+  if (grocer) animOwl(grocer, t); if (pteacher) animOwl(pteacher, t);
+  riders().forEach(r => {
+    if (r.dryRate && r.wet > 0) setWet(r, Math.max(0, r.wet - dt * r.dryRate));
+    if (r.wet > .05 && Math.random() < r.wet * dt * 40) { const p = V3(); r.body.getWorldPosition(p); burst(p.add(V3(rand(-.3, .3), rand(.1, 1.1), rand(-.3, .3))), { n: 1, colors: [0xcfeaf8], size: .05, speed: .05, up: -.3, grav: -9, life: .5 }); }
+  });
   if (mode === 'drive') {
     const f = fwdOf(joey.heading);
     const slope = (groundAt(joey.x + f.x * .4, joey.z + f.z * .4) - groundAt(joey.x - f.x * .4, joey.z - f.z * .4)) / .8;
@@ -291,7 +314,8 @@ onFrame((t, dt) => {
     const team = friendRiding ? riders() : [joey, uni];
     for (const a of team) for (const b of team) if (a !== b && b !== joey) {
       const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
-      if (d < 1.05 && d > 1e-4) { const p = (1.05 - d) / d; if (!blocked(b.x + dx * p, b.z + dz * p)) { b.x += dx * p; b.z += dz * p; } }
+      const R = a.horse || b.horse ? 1.7 : 1.05;
+      if (d < R && d > 1e-4) { const p = (R - d) / d; if (!blocked(b.x + dx * p, b.z + dz * p)) { b.x += dx * p; b.z += dz * p; } }
     }
     if (course === 'ranch') {
       if (!hill.up && joey.x > 146 && joey.x < 166) { hill.up = true; say('hillUp'); }
@@ -620,55 +644,262 @@ async function schoolEnd() {
   showTitle();
 }
 
-async function fallsStop() {
-  frame(V3(FALLS_X + .8, 3, -5.2), 13.5, .1, 13.5);
-  await parkRiders(FALLS_X);
-  const rg = glowRing(park.fall, -2.8, 1.8);
-  say('falls');
-  await waitTap([{ obj: park.fall, id: 'falls', r: 2.6 }], 'fallsHint');
-  rg();
-  SFX.splash();
-  burst(V3(FALLS_X, .3, -10.4), { n: 30, tex: glowTex, colors: [0xffffff, 0xd8eef8, 0xa8d4ea], size: .35, up: 4, speed: 2.5, grav: -7 });
-  const fsh = park.fish; fsh.visible = true;
-  tween(1.1, k => { fsh.position.set(FALLS_X + lerp(1.4, -1.6, k), -.2 + Math.sin(k * Math.PI) * 2.4, -7.6); fsh.rotation.z = lerp(.9, -.9, k); }, E.lin).then(() => { fsh.visible = false; SFX.splash(); burst(V3(FALLS_X - 1.6, 0, -7.6), { n: 14, tex: glowTex, colors: [0xffffff, 0xa8d4ea], size: .25, up: 3, speed: 1.5, grav: -7 }); });
-  await sleep(500); SFX.chime(); SFX.sparkle();
-  await tween(1.4, k => park.rainbow.children.forEach((r, i) => r.material.opacity = clamp(k * 1.4 - i * .08, 0, .55)));
-  shot(V3(FALLS_X + 3.2, .7, -3.4), V3(FALLS_X - .3, 3.1, -10.4), { push: .03 });
-  doneStop();
-  await say('rainbow');
-  await say('onward');
+// ───────────────────────── getting off and on: walking, hopping, bikes and horses ─────────────────────────
+// a rider's body leaves its seat and stands where it is (its legs then walk); the bike or horse stays put
+function standUp(r) {
+  scene.updateMatrixWorld(); const p = V3(); r.body.getWorldPosition(p);
+  dyn.attach(r.body); r.body.scale.setScalar(1); r.body.rotation.set(0, r.heading, 0); r.body.position.copy(p);
+  r.onBike = false; r.seated = false; r.walkAmt = 0;
+}
+const hip = (x, z, y) => V3(x, (y ?? groundAt(x, z)) + .85, z);
+async function turnBody(r, yaw, dur = .3) { const y0 = r.body.rotation.y; await tween(dur, k => r.body.rotation.y = lerpAngle(y0, yaw, k)); }
+async function walkTo(r, pts, speed = 2.4) {
+  const walk = onFrame((t, dt) => r.walk += dt); r.walkAmt = 1;
+  for (const p of pts) {
+    const a = r.body.position.clone(), d = a.distanceTo(p); if (d < .02) continue;
+    const yaw = Math.atan2(-(p.z - a.z), p.x - a.x), y0 = r.body.rotation.y;
+    await tween(d / speed, k => { r.body.position.lerpVectors(a, p, k); r.body.position.y += Math.abs(Math.sin(k * d * 4)) * .03; r.body.rotation.y = lerpAngle(y0, yaw, Math.min(1, k * 4)); }, E.lin);
+  }
+  offFrame(walk); r.walkAmt = 0;
+}
+async function hopTo(r, p, h = .7, dur = .5, yaw = null) {
+  const a = r.body.position.clone(), y0 = r.body.rotation.y, yw = yaw ?? Math.atan2(-(p.z - a.z), p.x - a.x);
+  SFX.hop(); await tween(dur, k => { r.body.position.lerpVectors(a, p, k); r.body.position.y += Math.sin(k * Math.PI) * h; r.body.rotation.y = lerpAngle(y0, yw, Math.min(1, k * 3)); }, E.lin);
+}
+async function mountBike(r) {
+  scene.updateMatrixWorld(); const seat = r.bike.g.localToWorld(HIP.clone());
+  await hopTo(r, seat, .45, .5, r.heading);
+  r.bike.g.attach(r.body); r.body.position.copy(HIP); r.body.rotation.set(0, 0, 0); r.onBike = true;
+}
+// climb into a horse's saddle; the first time, the bike is left behind and the rider's x, z and heading now move the horse
+async function mountHorse(r, horse) {
+  scene.updateMatrixWorld(); const seat = V3(); horse.userData.seat.getWorldPosition(seat);
+  await hopTo(r, seat, .8, .6, r.horse ? r.heading : horse.rotation.y);
+  if (!r.horse) {
+    dyn.attach(r.bike.g); r.parkedBike = r.bike.g;
+    r.x = horse.position.x; r.z = horse.position.z; r.heading = horse.rotation.y; r.v = 0;
+    r.root.add(horse); horse.position.set(0, 0, 0); horse.rotation.set(0, 0, 0); r.horse = horse;
+    r.contact.scale.set(1.2, 1.5, 1);
+  }
+  horse.userData.seat.attach(r.body); r.body.position.set(0, 0, 0); r.body.rotation.set(0, 0, 0); r.body.scale.setScalar(1 / horse.userData.s);
+  r.seated = true; r.onBike = false; SFX.neigh(r === joey ? 1.15 : 1);
+}
+// ride a bike (still in its rider's root) to a spot, turning to a heading
+async function rollTo(r, x, z, h, dur = 1.3) {
+  const x0 = r.x, z0 = r.z, h0 = r.heading;
+  await tween(dur, k => { const px = r.x, pz = r.z; r.x = lerp(x0, x, k); r.z = lerp(z0, z, k); r.heading = lerpAngle(h0, h, k); r.wheelA += Math.hypot(r.x - px, r.z - pz) / WR; });
+}
+// a horse walks along points (its legs stepping), ending facing along the path
+async function walkHorse(h, pts, speed = 2) {
+  const ud = h.userData; let ph = 0;
+  for (const p of pts) {
+    const a = h.position.clone(), d = a.distanceTo(p); if (d < .02) continue;
+    const yaw = Math.atan2(-(p.z - a.z), p.x - a.x), y0 = h.rotation.y;
+    await tween(d / speed, k => { h.position.lerpVectors(a, p, k); h.rotation.y = lerpAngle(y0, yaw, Math.min(1, k * 3)); ph = k * d * 3.2;
+      ud.legs.forEach((l, i) => l.rotation.z = Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * .45); ud.body.position.y = Math.abs(Math.sin(ph)) * .05; }, E.lin);
+  }
+  ud.legs.forEach(l => l.rotation.z = 0); ud.body.position.y = 0;
+  const y0 = h.rotation.y; await tween(.5, k => h.rotation.y = lerpAngle(y0, 0, k));
+}
+// friends shake off the water, and dry by themselves
+async function shakeOff(r) {
+  setWet(r, 1); r.dryRate = .16;
+  const b = r.body, z0 = b.rotation.z; SFX.giggle && SFX.giggle();
+  for (let i = 0; i < 3; i++) { const p = V3(); b.getWorldPosition(p); burst(p.add(V3(0, .8, 0)), { n: 10, colors: [0xd8eef8, 0xffffff], size: .08, speed: 2, up: 1.2, grav: -7, life: .7 }); }
+  await tween(.9, k => b.rotation.x = Math.sin(k * Math.PI * 8) * .14 * (1 - k));
+  b.rotation.x = 0; b.rotation.z = z0;
 }
 
-async function ranchEnd() {
+// ───────────────────────── the waterfall: Joey jumps in ─────────────────────────
+async function fallsStop() {
+  frame(V3(FALLS_X - .5, 3.4, -5.5), 14, .12, 15);
+  await parkRiders(FALLS_X);
+  say('fallsJump');
+  // Rosy and Wazzy roll down to the edge of the pond to watch
+  rollTo(uni, FALLS_X + 3.0, -4.5, Math.PI / 2 + .35); rollTo(friend, FALLS_X - 3.0, -4.6, Math.PI / 2 - .35);
+  // Joey gets off and leaves his helmet on the bike's seat
+  standUp(joey); const bridgeY = bridgeH(FALLS_X - .6);
+  await hopTo(joey, hip(FALLS_X - .6, 1.9, bridgeY), .5, .5);
+  const helmet = joey.helmet; scene.updateMatrixWorld();
+  const hp = V3(); helmet.getWorldPosition(hp); scene.attach(helmet); joey.helmet = null;
+  const seat = joey.bike.g.localToWorld(V3(SEAT.x, SEAT.y + .1, 0)), q0 = helmet.quaternion.clone(), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, joey.heading, 0));
+  await tween(.6, k => { helmet.position.lerpVectors(hp, seat, k); helmet.position.y += Math.sin(k * Math.PI) * .4; helmet.quaternion.slerpQuaternions(q0, q1, k); });
+  joey.bike.g.attach(helmet); SFX.click();
+  // across the bank and up the stepping stones to the diving rock
+  await walkTo(joey, [hip(FALLS_X - 2.6, 1.1), hip(FALLS_X - 3.6, -2.6), hip(FALLS_X - 5.2, -7.0)]);
+  shot(V3(FALLS_X + 4.5, 3.2, 2.5), V3(FALLS_X - 3.2, 4.2, -10.5), { push: .02 });
+  for (const [x, y, z] of [[FALLS_X - 5.4, 1.9, -9.4], [FALLS_X - 5.0, 3.45, -11.2], [FALLS_X - 3.7, 5.1, -11.9], [FALLS_X - 2.7, 6.7, -11.9], [LEDGE.x, LEDGE.y, LEDGE.z]]) await hopTo(joey, hip(x, z, y), .6, .45);
+  await turnBody(joey, -Math.PI / 2);
+  // from the pond's edge, looking up at Joey on the rock
+  shot(V3(FALLS_X + 1.0, .9, -3.4), V3(LEDGE.x, LEDGE.y + 1.1, LEDGE.z), { push: .03 });
+  const wave = onFrame(t => joey.handOverride[1] = V3(.3, 1.0 + Math.sin(t * 9) * .12, -.4));
+  say('tapJump');
+  await waitTap([{ obj: joey.body, id: 'joey', r: 1.1 }], 'jumpHint');
+  offFrame(wave); joey.handOverride[1] = null;
+  // the cannonball: a wide view of the pond with Rosy and Wazzy on either side
+  shot(V3(FALLS_X - .2, 4.0, 6.0), V3(FALLS_X - .6, 2.2, -8), { push: .01 });
+  await tween(.25, k => joey.body.position.y -= .01);
+  const from = joey.body.position.clone(), into = V3(FALLS_X - .4, -.5, -8.2); SFX.whee();
+  await tween(1.0, k => { joey.body.position.lerpVectors(from, into, k); joey.body.position.y += Math.sin(k * Math.PI) * 1.8; joey.body.rotation.z = -k * Math.PI * 2; }, E.lin);
+  joey.body.rotation.z = 0; joey.body.position.y = -1.6;
+  // SPLASH
+  SFX.bigSplash();
+  const centre = V3(FALLS_X - .4, -.1, -8.2);
+  burst(centre, { n: 80, colors: [0xffffff, 0xd8eef8, 0xa8d4ea], size: .22, up: 8, speed: 4, grav: -12, life: 1.4 });
+  burst(centre, { n: 30, colors: [0xffffff], size: .4, up: 4, speed: 1.5, grav: -9, life: 1 });
+  const col = mesh(new THREE.CylinderGeometry(.5, .9, 1, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xe8f6fc, transparent: true, opacity: .7, roughness: .1, side: THREE.DoubleSide, depthWrite: false }), centre.x, 0, centre.z, scene); col.castShadow = false;
+  tween(1.1, k => { col.scale.set(1 + k * .6, Math.sin(k * Math.PI) * 3.4 + .01, 1 + k * .6); col.position.y = col.scale.y / 2 - .2; col.material.opacity = .7 * (1 - k); }).then(() => scene.remove(col));
+  for (let i = 0; i < 3; i++) { const rg = mesh(new THREE.TorusGeometry(1, .05, 6, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, depthWrite: false }), centre.x, -.15, centre.z, scene); rg.rotation.x = Math.PI / 2; rg.castShadow = false;
+    tween(1.8 + i * .3, k => { rg.scale.setScalar(.3 + k * (3 + i * .5)); rg.material.opacity = .8 * (1 - k); }, E.out).then(() => scene.remove(rg)); }
+  // big drops fly over and soak Rosy and Wazzy
+  for (const f of [uni, friend]) {
+    const head = V3(f.x, groundAt(f.x, f.z) + 2.2, f.z);
+    for (let i = 0; i < 14; i++) { const d = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xd8eef8, transparent: true, depthWrite: false })); d.scale.setScalar(rand(.12, .22)); scene.add(d);
+      const a = centre.clone(), b = head.clone().add(V3(rand(-.4, .4), rand(-.6, .3), rand(-.4, .4))), hgt = rand(2.5, 4);
+      tween(rand(.7, .95), k => { d.position.lerpVectors(a, b, k); d.position.y += Math.sin(k * Math.PI) * hgt; }, E.lin).then(() => scene.remove(d)); }
+    setTimeout(() => { shakeOff(f); }, FAST ? 10 : 850);
+  }
+  setWet(joey, 1);
+  await sleep(900);
+  // Joey pops up, swims to the edge and climbs out, dripping
+  const up = V3(FALLS_X - .4, -.95, -8.2), edge = V3(FALLS_X - 1.4, -.95, -5.2), out = hip(FALLS_X - 1.9, -3.0);
+  joey.body.position.copy(up); SFX.pop();
+  const bob = onFrame(t => joey.body.position.y = -.95 + Math.sin(t * 5) * .06);
+  await sleep(500);
+  offFrame(bob);
+  await tween(1.6, k => { joey.body.position.lerpVectors(up, edge, k); joey.body.position.y = -.95 + Math.sin(k * 18) * .06; joey.body.rotation.y = lerpAngle(joey.body.rotation.y, Math.atan2(-(edge.z - up.z), edge.x - up.x), .2); }, E.lin);
+  await hopTo(joey, out, .6, .5);
+  await turnBody(joey, -Math.PI / 2 + .3);
+  // the splash leaves a rainbow over the pond
+  SFX.chime(); tween(1.4, k => park.rainbow.children.forEach((rb, i) => rb.material.opacity = clamp(k * 1.4 - i * .08, 0, .55)));
+  shot(V3(FALLS_X - 1.4, 2.0, 2.6), V3(FALLS_X - 1.8, 1.3, -3.6), { push: .02 });
+  await say('splash');
+  // dry him with the towel: three rubs
+  const towel = makeTowel(); scene.add(towel);
+  const tHome = out.clone().add(V3(1.0, .6, 1.0)); towel.position.copy(tHome); towel.scale.setScalar(.01);
+  await tween(.4, k => towel.scale.setScalar(.01 + k), E.back);
+  const tspin = onFrame(t => { if (!towel.userData.busy) { towel.position.y = tHome.y + Math.sin(t * 2.5) * .06; towel.rotation.set(.2, Math.sin(t) * .3 - .3, Math.sin(t * 1.7) * .1); } });
+  say('towel');
+  for (let n = 0; n < 3; n++) {
+    const rg = glowRing(towel, 0, .5);
+    await waitTap([{ obj: towel, id: 'towel', r: .75 }, { obj: joey.body, id: 'joeyDry', r: .9 }], 'towelHint');
+    rg(); towel.userData.busy = true;
+    const over = V3(); joey.body.getWorldPosition(over); over.y += .7 + (n === 2 ? .4 : 0); over.z += .35;
+    await tween(.3, k => towel.position.lerpVectors(tHome, over, k));
+    for (let i = 0; i < 3; i++) { noiseRub(); await tween(.22, k => { towel.position.x = over.x + Math.sin(k * Math.PI * 2) * .25; towel.rotation.z = Math.sin(k * Math.PI * 2) * .3; joey.body.rotation.z = Math.sin(k * Math.PI * 2) * .05; }); }
+    joey.body.rotation.z = 0;
+    setWet(joey, Math.max(0, 1 - (n + 1) / 3));
+    await tween(.3, k => towel.position.lerpVectors(over, tHome, k)); towel.userData.busy = false;
+  }
+  SFX.sparkle(); const jp = V3(); joey.body.getWorldPosition(jp); burst(jp.add(V3(0, 1, 0)), { n: 16 });
+  offFrame(tspin); tween(.4, k => towel.scale.setScalar(1 - k + .001)).then(() => scene.remove(towel));
+  // and the helmet back on
+  shot(V3(FALLS_X - .8, 2.6, 6.4), V3(FALLS_X - 1.0, 1.0, -1.3), { push: .01 });
+  say('dry');
+  const hr = glowRing(helmet, .2, .5);
+  await waitTap([{ obj: helmet, id: 'helmet', r: .6 }], 'helmetHint');
+  hr();
+  scene.updateMatrixWorld(); const h0 = V3(); helmet.getWorldPosition(h0); const hq0 = helmet.getWorldQuaternion(new THREE.Quaternion());
+  wearHelmet(joey, helmet); scene.updateMatrixWorld(); const h1 = V3(), hq1 = new THREE.Quaternion(); helmet.getWorldPosition(h1); helmet.getWorldQuaternion(hq1); const hs = helmet.scale.x;
+  scene.attach(helmet); helmet.position.copy(h0);
+  await tween(.8, k => { helmet.position.lerpVectors(h0, h1, k); helmet.position.y += Math.sin(k * Math.PI) * .8; helmet.quaternion.slerpQuaternions(hq0, hq1, k); });
+  wearHelmet(joey, helmet); SFX.click(); burst(h1.clone().add(V3(0, .3, 0)), { n: 14 });
+  await say('helmetBack');
+  // back to the bikes
+  await walkTo(joey, [hip(FALLS_X - 2.4, -1.0), hip(FALLS_X - .6, 1.9, bridgeY)]);
+  await mountBike(joey);
+  park.rainbow.children.forEach(rb => tween(1, k => rb.material.opacity = Math.min(rb.material.opacity, .55 * (1 - k))));
+  await Promise.all([rollTo(uni, FALLS_X + 1.5, -.85, 0), rollTo(friend, FALLS_X - 2.4, 0, 0)]);
+  doneStop();
+}
+function noiseRub() { SFX.rub && SFX.rub(); }
+
+// ───────────────────────── the ranch: from bikes to horses ─────────────────────────
+async function ranchStop() {
   frame(V3(RANCH_X + 4, 2, -5.5), 14.5, .2, 19);
   await parkRiders(RANCH_X);
-  doneStop();
-  park.herd.forEach((u, i) => { u.greet = [RANCH_X - 2.5 + i * 2.1 + rand(-.2, .2), PADDOCK.z1 - .3 - (i % 2) * 1.8]; u.state = 'walk'; });
+  park.herd.forEach((u, i) => { u.greet = [RANCH_X - 3.5 + i * 2.0 + rand(-.2, .2), PADDOCK.z1 - .3 - (i % 2) * 1.8]; if (Math.abs(u.greet[0] - GATE_X) < 2.2) u.greet[0] += 4.5; u.state = 'walk'; });
   SFX.neigh(1); setTimeout(() => SFX.neigh(1.25), 400);
   say('ranch');
-  let taps = 0, done;
-  const finished = new Promise(r => done = r);
-  const rehint = () => setTimeout(function hint() { say('ranchHint'); hintT = setTimeout(hint, 10000); }, 10000);
-  let hintT = rehint();
-  park.herd.forEach((u, i) => addTarget(u.g, async () => {
-    if (u.hop > 0) return;
-    clearTimeout(hintT); hintT = rehint();
-    SFX.neigh(u.pitch);
-    const p = u.g.position.clone(); p.y += 1.9 * u.s;
-    burst(p, { n: 14, colors: [0xffe066, 0xffffff, 0xffb347], size: .28 });
-    burst(p, { n: 5, tex: heartTex, colors: [0xffffff], size: .28, up: 2.5, speed: .8 });
-    tween(.5, k => uni.bounce = Math.sin(k * Math.PI) * .14);
-    await tween(.7, k => { u.hop = Math.sin(k * Math.PI) * .8 * u.s; u.rear = Math.sin(k * Math.PI) * .45; });
-    u.hop = u.rear = 0;
-    if (++taps === 5) done();
-  }, 'u' + i, 1.3));
-  await finished;
-  clearTimeout(hintT); clearTargets();
-  SFX.yay(); confetti(V3(RANCH_X + 2, 5, -4)); confetti(V3(RANCH_X + 10, 5, -8));
-  park.herd.forEach((u, i) => setTimeout(() => { SFX.neigh(u.pitch); tween(.6, k => { u.hop = Math.sin(k * Math.PI) * .9 * u.s; }).then(() => u.hop = 0); }, i * 160));
-  const hop = onFrame(t => { joey.bounce = Math.abs(Math.sin(t * 6)) * .15; uni.bounce = Math.abs(Math.sin(t * 6 + 1)) * .15; friend.bounce = Math.abs(Math.sin(t * 6 + 2)) * .15; });
-  await say('ranchYay');
-  await sleep(1500); offFrame(hop); joey.bounce = uni.bounce = friend.bounce = 0;
+  // the two saddled horses walk out through the gate
+  const pink = park.mounts.pink, yellow = park.mounts.yellow;
+  await Promise.all([walkHorse(pink, [V3(GATE_X, parkH(GATE_X, -4.6), -4.6), V3(RANCH_X + 4.4, groundAt(RANCH_X + 4.4, .9), .9)]),
+    sleep(700).then(() => walkHorse(yellow, [V3(GATE_X, parkH(GATE_X, -4.6), -4.6), V3(RANCH_X + 4.4, groundAt(RANCH_X + 4.4, -1.8), -1.8)]))]);
+  shot(V3(RANCH_X + 3.2, 2.5, 8.2), V3(RANCH_X + 2.8, 1.4, -1), { push: .01 });
+  const rg = glowRing(pink.userData.body, 1.6, .9);
+  say('horseHint');
+  await waitTap([{ obj: pink.userData.body, id: 'pinkHorse', r: 1.4 }], 'horseHint');
+  rg();
+  // Joey climbs onto the pink horse, Wazzy onto the yellow one; the bikes wait by the fence
+  standUp(joey); await walkTo(joey, [hip(RANCH_X + 4.1, 2.0)]); await mountHorse(joey, pink);
+  standUp(friend); await walkTo(friend, [hip(RANCH_X + 4.1, -.5)]); await mountHorse(friend, yellow);
+  const parkBike = (b, x) => { const p0 = b.position.clone(), p1 = V3(x, groundAt(x, -3.7), -3.7); return tween(.9, k => b.position.lerpVectors(p0, p1, k)); };
+  parkBike(joey.parkedBike, RANCH_X - 1.2); parkBike(friend.parkedBike, RANCH_X - 2.8);
+  await tween(.8, k => { joey.horseRear = Math.sin(k * Math.PI) * .45; friend.horseRear = Math.sin(k * Math.PI) * .35; });
+  joey.horseRear = friend.horseRear = 0;
+  doneStop();
+  await say('horseOn');
+}
+
+// ───────────────────────── the grocery store: milk for Mama ─────────────────────────
+async function groceryStop() {
+  frame(V3(GROCERY_X + 1.5, 1.8, -3.5), 12, .16, 12);
+  await parkRiders(GROCERY_X, -2.4);
+  say('grocery');
+  // Joey hops down and walks to the store, where the grocer holds out the milk
+  standUp(joey);
+  const door = park.store.door, gy = groundAt(GROCERY_X + 1, -4.6);
+  await hopTo(joey, hip(GROCERY_X + .3, 1.9), .6, .55);
+  await walkTo(joey, [hip(GROCERY_X + .8, -1.5), hip(door.x, -4.7, gy)]);
+  await turnBody(joey, Math.PI / 2);
+  shot(V3(GROCERY_X + 3.6, 1.9, -1.3), V3(door.x - .1, 1.45, door.z - .2), { push: .02 });
+  const gu = grocer.userData, milk = gu.milk, rg = glowRing(milk, .15, .4);
+  const wave = onFrame(t => gu.wings[1].rotation.set(Math.sin(t * 7) * .35 + .9, 0, -.2));
+  say('grocerHi');
+  await waitTap([{ obj: milk, id: 'milk', r: .55 }, { obj: gu.body, id: 'grocer', r: 1.0 }], 'milkHint');
+  rg(); offFrame(wave); gu.wings[1].rotation.set(0, 0, .95);
+  // the milk into Joey's hand
+  scene.updateMatrixWorld(); const m0 = V3(); milk.getWorldPosition(m0); scene.attach(milk); milk.scale.setScalar(1.6);
+  const hand = V3(.55, .55, .3); joey.handOverride[0] = hand;
+  const holder = new THREE.Group(); holder.position.copy(hand).add(V3(0, .05, 0)); joey.body.add(holder); scene.updateMatrixWorld();
+  const m1 = V3(); holder.getWorldPosition(m1); SFX.pick();
+  await tween(.6, k => { milk.position.lerpVectors(m0, m1, k); milk.position.y += Math.sin(k * Math.PI) * .5; });
+  holder.attach(milk); milk.position.set(0, -.05, 0); milk.rotation.set(0, 0, 0);
+  await say('milkGot');
+  // back to the horse; the milk goes in the saddlebag, and up Joey climbs
+  frame(V3(GROCERY_X + 1.5, 1.8, -3.5), 12, .16, 12);
+  await walkTo(joey, [hip(GROCERY_X + .8, -1.6), hip(GROCERY_X - .4, 1.9)]);
+  await turnBody(joey, Math.PI / 2);
+  scene.updateMatrixWorld(); const b0 = V3(); milk.getWorldPosition(b0); const bag = joey.horse.userData.bag, b1 = V3(); bag.getWorldPosition(b1); b1.y += .12;
+  scene.attach(milk); joey.handOverride[0] = null; joey.body.remove(holder);
+  await tween(.6, k => { milk.position.lerpVectors(b0, b1, k); milk.position.y += Math.sin(k * Math.PI) * .4; });
+  bag.attach(milk); milk.userData.milk = true; SFX.pop();
+  await mountHorse(joey, joey.horse);
+  joey.heading = 0;
+  doneStop();
+  await say('milkBag');
+}
+
+// ───────────────────────── the country school, at the end of the park ─────────────────────────
+async function parkSchoolEnd() {
+  const sx = PSCHOOL_X + 1.5, tu = pteacher.userData;
+  frame(V3(sx - 1, 3.2, -5.5), 17, .16, 19);
+  await parkRiders(PSCHOOL_X + .5);
+  doneStop();
+  say('school');
+  await sleep(1500);
+  shot(V3(sx + 3.4, 6.4, -1.5), V3(sx, 7.6, -8.4), { push: .04 });
+  SFX.schoolBell(); setTimeout(() => SFX.schoolBell(), 1400);
+  const bell = park.pschool.bell, swing = onFrame(t => bell.rotation.z = Math.sin(t * 9) * .45);
+  await say('schoolBell');
+  shot(V3(sx + 1.5, 3.0, 7.5), V3(sx - 1.5, 1.4, -3.5), { push: .01 });
+  const wave = onFrame(t => tu.wings[0].rotation.set(-Math.sin(t * 7) * .35 - .9, 0, -.2));
+  confetti(V3(sx - 2, 4, -3)); confetti(V3(sx + 2, 4, -4)); SFX.yay();
+  const hop = onFrame(t => { uni.bounce = Math.abs(Math.sin(t * 6 + 1)) * .15; joey.horseRear = Math.max(0, Math.sin(t * 3)) * .35; friend.horseRear = Math.max(0, Math.sin(t * 3 + 1.5)) * .3; });
+  SFX.neigh(1.15); setTimeout(() => SFX.neigh(1), 700);
+  await say('yay');
+  setTimeout(() => offFrame(swing), 2500);
+  await sleep(1500); offFrame(hop); offFrame(wave); uni.bounce = 0; joey.horseRear = friend.horseRear = 0;
   showTitle();
 }
 
@@ -678,7 +909,7 @@ async function run(c) {
   buildCast(c);
   mode = 'story'; showDrive(false); stopIdx = 0; hill = {};
   STOPS = c === 'ranch'
-    ? [{ x: FALLS_X, z: .85, icon: 'falls', fn: fallsStop }, { x: RANCH_X, z: .85, icon: 'ranch', fn: ranchEnd }]
+    ? [{ x: FALLS_X, z: .85, icon: 'falls', fn: fallsStop }, { x: RANCH_X, z: .85, icon: 'ranch', fn: ranchStop }, { x: GROCERY_X, z: .85, icon: 'grocery', fn: groceryStop }, { x: PSCHOOL_X, z: .85, icon: 'school', fn: parkSchoolEnd }]
     : [{ x: CAT_X, z: .85, icon: 'cat', fn: catStop }, { x: TEACH_X, z: .85, icon: 'teacher', fn: teacherStop }, { x: ICE_X, z: .85, icon: 'ice', fn: iceStop }, { x: FRIEND_X, z: .85, icon: 'friend', fn: friendStop }, { x: SCHOOL_X, z: .85, icon: 'school', fn: schoolEnd }];
   setupTrack(); track.classList.remove('off');
   frame(V3(START_X + (c === 'ranch' ? 0 : .6), 1.6, 0), 9, .16, c === 'ranch' ? 10 : 8); snapCam();

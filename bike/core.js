@@ -456,6 +456,10 @@ export const SFX = {
   ding: () => { tone({ f: 1760, d: .6, v: .1, type: 'triangle' }); tone({ f: 2637, d: .4, v: .04 }); },
   neigh: (p = 1) => { for (let i = 0; i < 8; i++) tone({ f: (760 + (i % 2) * 150 - i * 40) * p, at: now() + i * .055, d: .09, v: .05, type: 'sawtooth', a: .01 }); noise({ at: now() + .5, d: .25, v: .2, f1: 500, f2: 250, q: .8 }); },
   splash: () => { noise({ d: .7, v: .35, f1: 1800, f2: 400, q: .7 }); for (let i = 0; i < 5; i++) tone({ f: rand(900, 1700), f2: rand(400, 700), at: now() + .1 + i * .06, d: .12, v: .04 }); },
+  bigSplash: () => { tone({ f: 120, f2: 45, d: .45, v: .5 }); noise({ d: 1.1, v: .5, f1: 2600, f2: 300, q: .6 }); noise({ at: now() + .1, d: .8, v: .3, f1: 900, f2: 200, q: .8 });
+    for (let i = 0; i < 12; i++) tone({ f: rand(500, 1500), f2: rand(250, 600), at: now() + .25 + i * rand(.04, .09), d: .1, v: .05 }); },
+  giggle: () => [0, .08, .16, .24, .32].forEach((t, i) => tone({ f: 900 + i * 110, f2: 1400 + i * 90, at: now() + t, d: .07, v: .05, type: 'triangle' })),
+  rub: () => noise({ d: .2, v: .18, f1: 1800, f2: 3200, q: .9 }),
   arrive: () => [784, 988, 1175].forEach((f, i) => tone({ f, at: now() + i * .09, d: .4, v: .07, type: 'triangle' })),
 };
 // a bouncy little tune (original), quiet under the voice
