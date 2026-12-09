@@ -5,7 +5,7 @@ import { tree, leafM, BLOBS, GREENS } from './town.js';
 import { makeHorse, COATS, makeFish, animHorse } from './chars.js';
 
 export const P_X0 = -40, P_X1 = 470, FALLS_X = 100, RANCH_X = 258, GROCERY_X = 330, PSCHOOL_X = 410, PARK_Z = 6;
-export const LEDGE = { x: FALLS_X - 1.9, y: 7.25, z: -11.1 }; // the diving rock at the top of the waterfall
+export const LEDGE = { x: FALLS_X - .2, y: 8.1, z: -11.25 }; // the lip at the top of the waterfall, where Joey jumps from
 export const GATE_X = RANCH_X + 7.5;
 const bumpF = (x, c, w) => { const d = (x - c) / w; return Math.abs(d) < 1 ? Math.cos(d * Math.PI / 2) ** 2 : 0; };
 // the height of the path: two little bumps, one big hill, one more bump; the bridge arches over the stream
@@ -88,21 +88,24 @@ export function buildPark() {
   const pond = mesh(new THREE.CircleGeometry(3.8, 48), water, FALLS_X, -.2, -8.3, P); pond.rotation.x = -Math.PI / 2; pond.castShadow = false; pond.userData.keep = true;
   const sw = water.clone(); sw.map = repeat(ripple.clone(), 1, 14); sw.map.needsUpdate = true;
   const stream = mesh(new THREE.PlaneGeometry(2.7, 120), sw, FALLS_X, -.22, 52, P); stream.rotation.x = -Math.PI / 2; stream.castShadow = false; stream.userData.keep = true;
-  rock(P, FALLS_X, 3.2, -14.6, 6.5, 4.6, 3.6); rock(P, FALLS_X - 6.5, 2.2, -13.8, 3.6, 3.4, 3.2); rock(P, FALLS_X + 6.8, 2.6, -14, 3.8, 3.8, 3.2);
+  rock(P, FALLS_X, 3.4, -15.8, 6.5, 4.6, 3.6); rock(P, FALLS_X - 6.5, 2.2, -13.8, 3.6, 3.4, 3.2); rock(P, FALLS_X + 6.8, 2.6, -14, 3.8, 3.8, 3.2);
   rock(P, FALLS_X - 3.5, 5.5, -15.5, 3.4, 2.8, 2.8); rock(P, FALLS_X + 3.6, 5.8, -15.6, 3.2, 3, 2.8); rock(P, FALLS_X, 7, -16.5, 4.4, 2.4, 3);
   for (let i = 0; i < 12; i++) { const a = rand(-.5, 3.6); rock(P, FALLS_X + Math.cos(a) * rand(3.6, 4.4), rand(-.1, .2), -8.3 - Math.sin(a) * rand(3.4, 4.1), rand(.4, .9), rand(.3, .6), rand(.4, .8)); }
   // stepping stones up the left side of the falls, and a flat diving rock at the top
   [[FALLS_X - 5.4, 1.0, -9.4, 1, .9, .9], [FALLS_X - 5.0, 2.6, -11.2, 1, .9, .9], [FALLS_X - 3.7, 4.3, -11.9, 1, .9, .85], [FALLS_X - 2.7, 5.9, -11.9, .9, .9, .8]].forEach(([x, y, z, a, b, c]) => rock(P, x, y, z, a, b, c));
-  rock(P, LEDGE.x - .3, LEDGE.y - .45, LEDGE.z - .2, 1.3, .5, 1.0);
+  rock(P, FALLS_X - 1.9, 6.95, -12.7, .9, .7, .8); // one more step up
+  // the lip: a flat rock at the top where the stream runs out and pours over
+  mesh(G.rbox, rockM, FALLS_X, 7.75, -12.3, P, 3.6, .7, 2.2);
+  const lipWater = mesh(new THREE.PlaneGeometry(2.9, 2.0), water, FALLS_X, 8.12, -12.15, P); lipWater.rotation.x = -Math.PI / 2; lipWater.castShadow = false; lipWater.userData.keep = true;
   const top = leafM(0x4a8838);
   for (const [x, y, z, s] of [[FALLS_X - 3.5, 7.6, -15.5, 1.3], [FALLS_X + 3.8, 7.9, -15.8, 1.2], [FALLS_X - 7, 5, -14, 1.1], [FALLS_X + 7.4, 5.6, -14.2, 1.1]]) mesh(BLOBS[Math.random() * 4 | 0], top, x, y, z, P, s * 1.6, s * .5, s * 1.4);
   tree(P, FALLS_X - 4.5, -16.5, 1, { y: 7.4 }); tree(P, FALLS_X + 4.8, -16.8, .9, { y: 7.6, pine: true }); tree(P, FALLS_X + 8, -15, 1, { y: 5.6 });
   const fallMat = new THREE.MeshStandardMaterial({ map: fallTex, transparent: true, depthWrite: false, color: 0xf2fbff, roughness: .2, emissive: 0x9ab8c8, emissiveIntensity: .25 });
-  const fall = mesh(new THREE.PlaneGeometry(3, 8.4), fallMat, FALLS_X, 3.9, -10.5, P); fall.castShadow = false; fall.userData.keep = true;
+  const fall = mesh(new THREE.PlaneGeometry(3, 8.4), fallMat, FALLS_X, 3.9, -11.12, P); fall.castShadow = false; fall.userData.keep = true;
   const ft2 = fallTex.clone(); ft2.needsUpdate = true; ft2.repeat.set(1.3, .8);
-  const fall2 = mesh(new THREE.PlaneGeometry(3.6, 8.4), new THREE.MeshStandardMaterial({ map: ft2, transparent: true, depthWrite: false, opacity: .5, roughness: .2 }), FALLS_X, 3.9, -10.4, P); fall2.castShadow = false; fall2.userData.keep = true;
+  const fall2 = mesh(new THREE.PlaneGeometry(3.6, 8.4), new THREE.MeshStandardMaterial({ map: ft2, transparent: true, depthWrite: false, opacity: .5, roughness: .2 }), FALLS_X, 3.9, -11.02, P); fall2.castShadow = false; fall2.userData.keep = true;
   const foamG = new THREE.Group(); foamG.userData.keep = true; P.add(foamG);
-  const foam = []; for (let i = 0; i < 9; i++) foam.push(mesh(BLOBS[i % 4], M(0xffffff, { roughness: .5 }), FALLS_X - 1.6 + i * .4, -.08, -10.1 + rand(-.25, .35), foamG, .35));
+  const foam = []; for (let i = 0; i < 9; i++) foam.push(mesh(BLOBS[i % 4], M(0xffffff, { roughness: .5 }), FALLS_X - 1.6 + i * .4, -.08, -10.7 + rand(-.25, .35), foamG, .35));
   const fish = makeFish(); fish.visible = false; P.add(fish); fish.userData.keep = true;
   const rainbow = new THREE.Group(); rainbow.position.set(FALLS_X, -.3, -10.5); rainbow.userData.keep = true; P.add(rainbow);
   [0xd94a4a, 0xe8913a, 0xe8c43a, 0x4fae58, 0x3f86d1, 0x6a55b8].forEach((col, i) => { const r = mesh(new THREE.TorusGeometry(4.6 - i * .2, .1, 8, 60, Math.PI), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false }), 0, 0, 0, rainbow); r.castShadow = false; });

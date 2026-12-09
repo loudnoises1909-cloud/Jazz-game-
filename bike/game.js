@@ -728,7 +728,8 @@ async function fallsStop() {
   // across the bank and up the stepping stones to the diving rock
   await walkTo(joey, [hip(FALLS_X - 2.6, 1.1), hip(FALLS_X - 3.6, -2.6), hip(FALLS_X - 5.2, -7.0)]);
   shot(V3(FALLS_X + 4.5, 3.2, 2.5), V3(FALLS_X - 3.2, 4.2, -10.5), { push: .02 });
-  for (const [x, y, z] of [[FALLS_X - 5.4, 1.9, -9.4], [FALLS_X - 5.0, 3.45, -11.2], [FALLS_X - 3.7, 5.1, -11.9], [FALLS_X - 2.7, 6.7, -11.9], [LEDGE.x, LEDGE.y, LEDGE.z]]) await hopTo(joey, hip(x, z, y), .6, .45);
+  for (const [x, y, z] of [[FALLS_X - 5.4, 1.9, -9.4], [FALLS_X - 5.0, 3.45, -11.2], [FALLS_X - 3.7, 5.1, -11.9], [FALLS_X - 2.7, 6.7, -11.9], [FALLS_X - 1.9, 7.6, -12.7], [FALLS_X - .9, 8.1, -12.4]]) await hopTo(joey, hip(x, z, y), .6, .45);
+  await walkTo(joey, [hip(LEDGE.x, LEDGE.z, LEDGE.y)], 1.6); // to the edge, where the water pours over
   await turnBody(joey, -Math.PI / 2);
   // from the pond's edge, looking up at Joey on the rock
   shot(V3(FALLS_X + 1.0, .9, -3.4), V3(LEDGE.x, LEDGE.y + 1.1, LEDGE.z), { push: .03 });
