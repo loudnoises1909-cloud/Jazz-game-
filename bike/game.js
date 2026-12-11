@@ -1069,15 +1069,15 @@ async function homeEnd() {
   if (carrier) carry.push(flyTo(carrier, h0, V3(.05, -.2, 0), { scale: 1, rot: new THREE.Euler(0, Math.PI / 2, 0), arc: .3 }));
   if (bunch) carry.push(flyTo(bunch, h1, V3(0, 0, 0), { scale: 1, arc: .3 }));
   await Promise.all(carry);
-  const meet = V3(hx + .3, 0, -2.2);
+  const meet = V3(hx + .5, 0, -2.2);
   const mamaWalk = (async () => {
     const pts = [V3(hx, groundAt(hx, -3.0), -3.0), V3(meet.x, groundAt(meet.x, meet.z), meet.z)];
     for (const p of pts) { const a = mama.position.clone(), d = a.distanceTo(p), y0 = mama.rotation.y, yaw = Math.atan2(-(p.z - a.z), p.x - a.x);
       await tween(d / 1.4, k => { mama.position.lerpVectors(a, p, k); mu.body.position.y = Math.abs(Math.sin(k * d * 4)) * .04; mu.body.rotation.x = Math.sin(k * d * 4) * .04; mama.rotation.y = lerpAngle(y0, yaw, Math.min(1, k * 3)); }, E.lin); }
-    mu.body.position.y = 0; mu.body.rotation.x = 0; const y0 = mama.rotation.y; await tween(.4, k => mama.rotation.y = lerpAngle(y0, Math.PI, k));
+    mu.body.position.y = 0; mu.body.rotation.x = 0; const y0 = mama.rotation.y; await tween(.4, k => mama.rotation.y = lerpAngle(y0, Math.PI + .6, k)); // facing Joey, and a little toward us
   })();
-  await walkTo(joey, [hip(hx - 3, -1.6), hip(hx - 1.0, -2.2)]);
-  await turnBody(joey, 0); await mamaWalk;
+  await walkTo(joey, [hip(hx - 3, -1.6), hip(hx - 1.1, -2.2)]);
+  await turnBody(joey, -.6); await mamaWalk;
   frame(V3(hx - .35, gy + 1.3, -2.2), 5.5, .2, 5.4);
   // the milk
   say('mamaMilk');
