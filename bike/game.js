@@ -974,7 +974,7 @@ async function treeStop() {
   let saidMonkeys = false;
   for (let i = 0; i < st.length; i++) {
     const p = st[i].pos;
-    shot(V3(TREE.x + 2.6, p.y + 1.0, TREE.z + 9.0), V3(TREE.x + .2, p.y + .3, TREE.z + 1.2), { cut: i === 0, speed: 2.2 });
+    shot(V3(TREE.x + 3.5, p.y + 2.2, TREE.z + 12.5), V3(TREE.x + .2, p.y + 1.2, TREE.z + 1.2), { cut: i === 0, speed: 2.2 });
     const spot = new THREE.Object3D(); spot.position.copy(p); dyn.add(spot);
     const rg = glowRing(spot, .2, .6);
     await waitTap([{ obj: spot, id: 'branch', r: .9 }, { obj: joey.body, id: 'joeyClimb', r: .8 }], 'climbHint');

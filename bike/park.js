@@ -203,7 +203,7 @@ export function buildPark() {
   // the magical tree: a giant trunk with five branches to climb, a canopy in blossom, fireflies
   const magic = { steps: [] };
   { const tx = TREE.x, tz = TREE.z, gy = parkH(tx, tz), g = new THREE.Group(); g.position.set(tx, gy, tz); P.add(g);
-    const bark = M(0xffffff, { map: TX.bark, normalMap: TX.barkN, roughness: .95, color: 0xa07a5a });
+    const bark = M(0xffffff, { map: TX.bark, normalMap: TX.barkN, roughness: .95, color: 0xc8a080 });
     strand(new THREE.CatmullRomCurve3([V3(0, -.3, 0), V3(.2, 4, 0), V3(-.2, 8, .1), V3(0, 12, 0)]), 1.25, .55, bark, g, 16, 18);
     for (let i = 0; i < 6; i++) { const a = i * 1.05 + .3; strand(new THREE.CatmullRomCurve3([V3(0, .8, 0), V3(Math.cos(a) * 1.4, .2, Math.sin(a) * 1.4), V3(Math.cos(a) * 2.2, -.2, Math.sin(a) * 2.2)]), .45, .12, bark, g, 8, 8); }
     // the climbing branches zig-zag up the front, each with a flat pad to stand on
