@@ -558,6 +558,17 @@ export function makeMilk() {
   const lbl = mesh(new THREE.CylinderGeometry(.08, .08, .07, 32, 1, true), new THREE.MeshStandardMaterial({ map: canvasTex(256, 64, (gg, w, h) => { gg.fillStyle = '#2f5f9a'; gg.fillRect(0, 0, w, h); gg.fillStyle = '#fff'; gg.font = '700 40px Fredoka, Arial, sans-serif'; gg.textAlign = 'center'; gg.textBaseline = 'middle'; gg.fillText('MILK', w / 2, h / 2 + 2); }), roughness: .5 }), 0, .1, 0, g); lbl.castShadow = false;
   return g;
 }
+// six glass bottles in an old-time wire milk carrier, with a handle
+export function makeMilkCarrier() {
+  const g = new THREE.Group(), wire = M(0xc8ccd2, { metalness: .9, roughness: .25 });
+  for (let i = 0; i < 6; i++) { const b = makeMilk(); b.position.set((i % 3 - 1) * .17, .03, (i < 3 ? -1 : 1) * .085); g.add(b); }
+  for (const y of [.02, .14]) { mesh(G.box, wire, 0, y, .17, g, .54, .012, .012); mesh(G.box, wire, 0, y, -.17, g, .54, .012, .012); mesh(G.box, wire, .27, y, 0, g, .012, .012, .35); mesh(G.box, wire, -.27, y, 0, g, .012, .012, .35); }
+  for (const x of [-.27, .27]) for (const z of [-.17, .17]) mesh(G.box, wire, x, .08, z, g, .012, .13, .012);
+  mesh(G.box, wire, 0, .01, 0, g, .54, .006, .35);
+  const handle = mesh(new THREE.TorusGeometry(.2, .012, 6, 24, Math.PI), wire, 0, .3, 0, g); handle.scale.set(1.3, 1, 1);
+  mesh(G.cyl, M(0x8a5a36, { roughness: .6 }), 0, .5, 0, g, .03, .2, .03).rotation.z = Math.PI / 2;
+  return g;
+}
 export function makeTowel() {
   const g = new THREE.Group();
   const tex = canvasTex(256, 128, (gg, w, h) => { const c = ['#e8545a', '#f6f1e6', '#3c8fd0', '#f6f1e6']; for (let i = 0; i < 8; i++) { gg.fillStyle = c[i % 4]; gg.fillRect(i * w / 8, 0, w / 8 + 1, h); } for (let i = 0; i < 3000; i++) { gg.fillStyle = `rgba(0,0,0,${rand(0, .06)})`; gg.fillRect(rand(0, w), rand(0, h), 1, 1); } });
@@ -641,6 +652,120 @@ export function makeFish() {
   mesh(sculpt(v => { v.x *= 1.8; }, 20, 12), m, 0, 0, 0, g, .13, .1, .06);
   const t = mesh(G.cone, m, -.28, 0, 0, g, .1, .14, .025); t.rotation.z = Math.PI / 2;
   for (const s of [1, -1]) mesh(G.sph, M(0x111111, { roughness: .2 }), .14, .03, s * .045, g, .02);
+  return g;
+}
+// ───────────────────────── the magical tree: monkeys, birds, a popsicle ─────────────────────────
+export function makeMonkey() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const furC = new THREE.Color(0x7a4a2a), faceC = new THREE.Color(0xe8c49a);
+  const fm = skin(0xffffff, { vertexColors: true, roughness: .8, sheen: 1, sheenColor: new THREE.Color(0xffd8b0) });
+  const plain = skin(0x7a4a2a, { roughness: .8, sheen: 1, sheenColor: new THREE.Color(0xffd8b0) }), face = skin(0xe8c49a, { roughness: .7 });
+  const bodyGeo = sculpt(v => { v.y *= 1.2; if (v.y < 0) { v.x *= 1.08; v.z *= 1.08; } }, 32, 24, (n, c) => c.copy(furC).lerp(faceC, sstep(.3, .8, n.x) * sstep(.3, -.4, n.y) * .85));
+  const bm = mesh(bodyGeo, fm, 0, .42, 0, body, .2, .22, .19);
+  const bf = furShells(bodyGeo, { len: .13, den: 8 }); bf.position.copy(bm.position); bf.scale.copy(bm.scale); body.add(bf);
+  const head = new THREE.Group(); head.position.set(.03, .8, 0); body.add(head);
+  const headGeo = sculpt(v => { v.z *= 1.06; }, 32, 24, (n, c) => c.copy(furC).lerp(faceC, sstep(.25, .65, n.x)));
+  const hm = mesh(headGeo, fm, 0, 0, 0, head, .19, .18, .19);
+  const hf = furShells(headGeo, { len: .12, den: 8, face: 1, faceDir: V3(1, 0, 0) }); hf.scale.copy(hm.scale); head.add(hf);
+  mesh(G.sph, face, .13, -.06, 0, head, .1, .075, .12);
+  const eyes = [];
+  for (const sd of [1, -1]) {
+    eyes.push(makeEye(head, V3(.13, .045, sd * .068), V3(.85, .06, sd * .5), .05, 0x5a3418, plain));
+    mesh(G.sph, plain, -.01, .03, sd * .2, head, .075, .085, .035); mesh(G.sph, face, .005, .03, sd * .215, head, .05, .06, .02);
+    mesh(G.sph, M(0x3a2216), .225, -.03, sd * .022, head, .012);
+  }
+  strand(new THREE.CatmullRomCurve3([V3(.2, -.09, .06), V3(.23, -.11, 0), V3(.2, -.09, -.06)]), .01, .01, M(0x5a2a1a), head, 8, 4);
+  const arms = [1, -1].map(sd => { const p = new THREE.Group(); p.position.set(.02, .62, sd * .18); body.add(p);
+    tube(V3(0, 0, 0), V3(.05, -.42, sd * .05), .045, plain, p); mesh(G.sph, face, .06, -.46, sd * .05, p, .06, .05, .05); return p; });
+  for (const sd of [1, -1]) { tube(V3(0, .26, sd * .1), V3(.24, .2, sd * .14), .055, plain, body); tube(V3(.24, .2, sd * .14), V3(.26, .02, sd * .14), .045, plain, body); mesh(G.sph, face, .3, .01, sd * .14, body, .07, .035, .05); }
+  const tail = strand(new THREE.CatmullRomCurve3([V3(-.18, .3, 0), V3(-.42, .25, 0), V3(-.55, .45, .05), V3(-.46, .62, .05), V3(-.36, .55, .04)]), .03, .02, plain, body, 20, 6);
+  noTinyShadows(g, .05);
+  g.userData = { body, head, arms, eyes, blinkSt: {} };
+  return g;
+}
+export function makeBird(color) {
+  const g = new THREE.Group(), m = skin(color, { roughness: .55, sheen: .8, sheenColor: new THREE.Color(0xffffff) });
+  mesh(sculpt(v => { v.x *= 1.6; }, 20, 14), m, 0, 0, 0, g, .1, .075, .075);
+  mesh(G.sph, m, .13, .05, 0, g, .065);
+  mesh(G.cone, M(0xf0a020, { roughness: .4 }), .2, .045, 0, g, .02, .06, .02).rotation.z = -Math.PI / 2;
+  for (const sd of [1, -1]) mesh(G.sph, M(0x111111, { roughness: .2 }), .16, .07, sd * .04, g, .013);
+  mesh(G.cone, m, -.17, .01, 0, g, .05, .12, .02).rotation.z = Math.PI / 2;
+  const wings = [1, -1].map(sd => { const p = new THREE.Group(); p.position.set(0, .03, sd * .05); g.add(p); mesh(G.sph, m, -.02, 0, sd * .1, p, .08, .015, .11); return p; });
+  g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  g.userData = { wings };
+  return g;
+}
+export function makePopsicle() {
+  const g = new THREE.Group();
+  mesh(G.rbox, M(0xe8cfa0, { map: TX.wood, roughness: .7 }), 0, 0, 0, g, .06, .34, .025);
+  const tex = canvasTex(128, 256, (gg, w, h) => { const c = ['#f0506e', '#ff9a4a', '#ffd84a', '#6ad07a', '#4aa8f0']; c.forEach((col, i) => { gg.fillStyle = col; gg.fillRect(0, i * h / 5, w, h / 5 + 1); }); });
+  mesh(G.rbox, new THREE.MeshPhysicalMaterial({ map: tex, roughness: .25, clearcoat: 1, clearcoatRoughness: .05, emissive: 0x402018, emissiveIntensity: .25 }), 0, .32, 0, g, .24, .36, .1);
+  return g;
+}
+
+// ───────────────────────── the magical garden: flowers to pick ─────────────────────────
+export const FLOWER_KINDS = ['rose', 'tulip', 'daisy', 'sunflower', 'iris', 'pinkrose'];
+export function makeFlower(kind) {
+  const g = new THREE.Group(), stemM = M(0x3f8a3a, { roughness: .6 });
+  tube(V3(0, 0, 0), V3(.02, .55, 0), .016, stemM, g);
+  for (const sd of [1, -1]) { const l = mesh(G.sph, stemM, sd * .06, .2, 0, g, .07, .02, .03); l.rotation.z = sd * .6; }
+  const head = new THREE.Group(); head.position.set(.02, .58, 0); g.add(head);
+  if (kind === 'rose' || kind === 'pinkrose') {
+    const c = kind === 'rose' ? 0xc8202e : 0xf08aa8, pm = skin(c, { roughness: .5, sheen: 1, sheenColor: new THREE.Color(0xffd0d8) });
+    for (let ring = 0; ring < 3; ring++) { const n = 5 + ring, r = .03 + ring * .028; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + ring; const p = mesh(G.sph, pm, Math.cos(a) * r, .04 - ring * .02, Math.sin(a) * r, head, .045 + ring * .012, .05, .025); p.lookAt(head.position.clone().add(V3(Math.cos(a) * 2, 2.6 - ring, Math.sin(a) * 2))); } }
+    mesh(G.sph, pm, 0, .05, 0, head, .03);
+  } else if (kind === 'tulip') {
+    const pm = skin(0xf2b81e, { roughness: .45, sheen: 1 });
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; const p = mesh(G.sph, pm, Math.cos(a) * .035, .05, Math.sin(a) * .035, head, .045, .09, .03); p.rotation.set(Math.sin(a) * .25, -a, -Math.cos(a) * .25); }
+  } else if (kind === 'daisy' || kind === 'sunflower') {
+    const sun = kind === 'sunflower', pm = skin(sun ? 0xf6c21e : 0xfbfaf4, { roughness: .6 }), n = sun ? 16 : 12, R = sun ? .11 : .07;
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; const p = mesh(G.sph, pm, Math.cos(a) * R, 0, Math.sin(a) * R, head, R * .6, .008, R * .2); p.rotation.y = -a; }
+    mesh(G.sph, M(sun ? 0x5a3418 : 0xf0b820, { roughness: .8 }), 0, .01, 0, head, R * .5, R * .25, R * .5);
+    head.rotation.x = .5;
+  } else {
+    const pm = skin(0x7a4ac8, { roughness: .5, sheen: 1 });
+    for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; const up = mesh(G.sph, pm, Math.cos(a) * .02, .07, Math.sin(a) * .02, head, .025, .07, .02); up.rotation.set(Math.sin(a) * .3, 0, -Math.cos(a) * .3);
+      const dn = mesh(G.sph, pm, Math.cos(a + 1) * .06, .02, Math.sin(a + 1) * .06, head, .05, .02, .035); dn.rotation.y = -a - 1; }
+    mesh(G.sph, M(0xf0c020), 0, .04, 0, head, .015);
+  }
+  g.userData = { head, kind };
+  return g;
+}
+
+// ───────────────────────── Mama Bear ─────────────────────────
+export function makeBear() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const furC = new THREE.Color(0x8a5634), lightC = new THREE.Color(0xd8a878);
+  const fm = skin(0xffffff, { vertexColors: true, roughness: .8, sheen: 1, sheenColor: new THREE.Color(0xffd8b0) });
+  const plain = skin(0x8a5634, { roughness: .8, sheen: 1, sheenColor: new THREE.Color(0xffd8b0) }), light = skin(0xd8a878, { roughness: .75 });
+  // a flowery dress, then the bear inside it
+  const floral = canvasTex(256, 256, (gg, w, h) => { gg.fillStyle = '#6a9ad0'; gg.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60; i++) { const x = rand(0, w), y = rand(0, h), c = ['#f4f1ea', '#f8c8d8', '#f6d860'][i % 3]; gg.fillStyle = c; for (let k = 0; k < 5; k++) { const a = k * 1.256; gg.beginPath(); gg.arc(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 4, 0, 7); gg.fill(); } gg.fillStyle = '#f0b020'; gg.beginPath(); gg.arc(x, y, 3, 0, 7); gg.fill(); } });
+  repeat(floral, 3, 2);
+  const dress = skin(0xffffff, { map: floral, roughness: .85, sheen: .6, sheenColor: new THREE.Color(0xffffff) });
+  const prof = [[.0, .25], [.5, .25], [.46, .6], [.38, 1.0], [.34, 1.3], [.3, 1.42], [0, 1.45]].map(([x, y]) => new THREE.Vector2(x, y));
+  mesh(new THREE.LatheGeometry(prof, 40), dress, 0, 0, 0, body);
+  mesh(new THREE.TorusGeometry(.49, .025, 6, 40), M(0xf4f1ea), 0, .27, 0, body).rotation.x = Math.PI / 2; // a white hem
+  const head = new THREE.Group(); head.position.set(.05, 1.78, 0); body.add(head);
+  const headGeo = sculpt(v => { v.y *= .95; const f = Math.max(0, v.x); v.x *= 1 + .25 * f; }, 40, 30, (n, c) => c.copy(furC).lerp(lightC, sstep(.55, .9, n.x) * sstep(.25, -.35, n.y)));
+  const hm = mesh(headGeo, fm, 0, 0, 0, head, .34, .32, .33);
+  const hf = furShells(headGeo, { len: .1, den: 8, face: 1, faceDir: V3(1, -.2, 0).normalize() }); hf.scale.copy(hm.scale); head.add(hf);
+  mesh(G.sph, light, .3, -.09, 0, head, .13, .1, .14);
+  mesh(G.sph, M(0x2a1a14, { roughness: .3, clearcoat: .6 }), .42, -.06, 0, head, .045, .035, .055);
+  strand(new THREE.CatmullRomCurve3([V3(.39, -.16, .08), V3(.42, -.19, 0), V3(.39, -.16, -.08)]), .012, .012, M(0x4a2418), head, 8, 4);
+  const eyes = [];
+  for (const sd of [1, -1]) {
+    eyes.push(makeEye(head, V3(.24, .08, sd * .12), V3(.85, .08, sd * .5), .07, 0x6a3a18, plain, true));
+    mesh(G.sph, plain, -.02, .27, sd * .22, head, .1, .1, .05); mesh(G.sph, light, .0, .27, sd * .235, head, .06, .06, .02);
+    mesh(G.sph, M(0xf09a8a, { roughness: .8, transparent: true, opacity: .5 }), .28, -.03, sd * .2, head, .05, .03, .015);
+  }
+  const bloom = makeFlower('pinkrose'); bloom.userData.head.position.set(0, 0, 0); head.add(bloom.userData.head); bloom.userData.head.position.set(-.02, .24, .2); bloom.userData.head.scale.setScalar(1.2); // a rose by her ear
+  mesh(G.sph, fm, .04, 1.55, 0, body, .2, .14, .2); // neck
+  const arms = [1, -1].map(sd => { const p = new THREE.Group(); p.position.set(.04, 1.36, sd * .33); body.add(p);
+    tube(V3(0, 0, 0), V3(.08, -.5, sd * .08), .09, plain, p); mesh(G.sph, light, .1, -.56, sd * .09, p, .1, .08, .09); return p; });
+  for (const sd of [1, -1]) mesh(G.sph, plain, .08, .12, sd * .2, body, .17, .12, .14);
+  noTinyShadows(g, .05);
+  g.userData = { body, head, arms, eyes, blinkSt: {} };
   return g;
 }
 export { blink };

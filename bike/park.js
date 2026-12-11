@@ -2,14 +2,15 @@
 // A dirt path over rolling hills, a waterfall by a little bridge, a red barn and a paddock of unicorns.
 import { THREE, V3, rand, clamp, lerp, sstep, canvasTex, repeat, M, paint, G, mesh, tube, strand, instanced, bake, bakeChunks, TX, signTex, tuftGeo, tuftMat, glowTex } from './core.js';
 import { tree, leafM, BLOBS, GREENS } from './town.js';
-import { makeHorse, COATS, makeFish, animHorse } from './chars.js';
+import { makeHorse, COATS, makeFish, animHorse, makeFlower, FLOWER_KINDS, makeBird, makeMilkCarrier } from './chars.js';
 
-export const P_X0 = -40, P_X1 = 470, FALLS_X = 100, RANCH_X = 258, GROCERY_X = 330, PSCHOOL_X = 410, PARK_Z = 6;
+export const P_X0 = -40, P_X1 = 610, FALLS_X = 100, RANCH_X = 258, GROCERY_X = 330, TREE_X = 400, GARDEN_X = 470, HOME_X = 545, PARK_Z = 6;
+export const TREE = { x: TREE_X + 1, z: -9.5 };
 export const LEDGE = { x: FALLS_X - .2, y: 8.1, z: -11.25 }; // the lip at the top of the waterfall, where Joey jumps from
 export const GATE_X = RANCH_X + 7.5;
 const bumpF = (x, c, w) => { const d = (x - c) / w; return Math.abs(d) < 1 ? Math.cos(d * Math.PI / 2) ** 2 : 0; };
 // the height of the path: two little bumps, one big hill, one more bump; the bridge arches over the stream
-export const pathH = x => .7 * bumpF(x, 28, 10) + .9 * bumpF(x, 58, 11) + 4.2 * bumpF(x, 168, 26) + .7 * bumpF(x, 222, 9) + 1.2 * bumpF(x, 372, 14);
+export const pathH = x => .7 * bumpF(x, 28, 10) + .9 * bumpF(x, 58, 11) + 4.2 * bumpF(x, 168, 26) + .7 * bumpF(x, 222, 9) + 1.2 * bumpF(x, 366, 14) + 2.2 * bumpF(x, 508, 16);
 export const bridgeH = x => .4 * bumpF(x, FALLS_X, 2.1);
 export const PADDOCK = { x0: RANCH_X - 5, x1: RANCH_X + 23, z0: -17.5, z1: -6.2 };
 export function parkH(x, z) {
@@ -29,7 +30,9 @@ export function parkBlocked(x, z) {
   if (Math.abs(x - FALLS_X) < 9 && z < -4.4) return true;
   if (x > PADDOCK.x0 - 1.5 && x < PADDOCK.x1 + 1.5 && z < -4.4) return true;
   if (Math.abs(x - 3) < 2.2 && Math.abs(z + 3.6) < .5) return true; // the park sign
-  if ([GROCERY_X + 1, PSCHOOL_X + 1.5].some(c => Math.abs(x - c) < 4.5) && z < -4.9) return true; // porches
+  if ([GROCERY_X + 1, HOME_X + 1].some(c => Math.abs(x - c) < 4.5) && z < -4.9) return true; // porches
+  if (Math.abs(x - TREE.x) < 3 && z < -6.5) return true; // the big tree
+  if (Math.abs(x - GARDEN_X - 1) < 7 && z < -4.6) return true; // the garden beds
   return false;
 }
 
@@ -58,7 +61,7 @@ function mountainGeo(k = 1) {
 }
 export function buildPark() {
   const P = new THREE.Group();
-  const T0 = -110, T1 = 560, Z0 = -110, Z1 = 110, tufts = [];
+  const T0 = -110, T1 = 720, Z0 = -110, Z1 = 110, tufts = [];
   // ground out to the horizon, tinted by height
   const geo = new THREE.PlaneGeometry(T1 - T0, Z1 - Z0, (T1 - T0) / 1, (Z1 - Z0) / 2); geo.rotateX(-Math.PI / 2); geo.translate((T0 + T1) / 2, 0, (Z0 + Z1) / 2);
   const pos = geo.attributes.position, cols = [], c = new THREE.Color(), uvs = geo.attributes.uv;
@@ -118,7 +121,7 @@ export function buildPark() {
     strand(new THREE.CatmullRomCurve3(tops), .05, .05, post, P, 20, 8);
   }
   // trees, natural greens with a few in blossom; leave the camera's view open at the stops
-  const open = (x, z) => (z > 0 && [FALLS_X, RANCH_X + 4, -3, GROCERY_X, PSCHOOL_X].some(s => Math.abs(x - s) < 13)) || (z < 0 && z > -22 && [GROCERY_X, PSCHOOL_X].some(s => Math.abs(x - s) < 9)) || (Math.abs(x - FALLS_X) < 11 && z < 0 && z > -19) || (x > PADDOCK.x0 - 4 && x < PADDOCK.x1 + 6 && z < 0 && z > -28);
+  const open = (x, z) => (z > 0 && [FALLS_X, RANCH_X + 4, -3, GROCERY_X, TREE_X, GARDEN_X, HOME_X].some(s => Math.abs(x - s) < 13)) || (z < 0 && z > -24 && [GROCERY_X, TREE_X, GARDEN_X, HOME_X].some(s => Math.abs(x - s) < 10)) || (Math.abs(x - FALLS_X) < 11 && z < 0 && z > -19) || (x > PADDOCK.x0 - 4 && x < PADDOCK.x1 + 6 && z < 0 && z > -28);
   for (let x = P_X0; x < P_X1; x += rand(3, 5.5)) for (const side of [-1, 1]) {
     const z = side * rand(7, 24); if (open(x, z)) continue;
     tree(P, x, z, rand(.9, 1.35), { y: parkH(x, z) - .05, pine: Math.random() < .25, color: Math.random() < .08 ? 0xe8b4c0 : undefined });
@@ -193,30 +196,79 @@ export function buildPark() {
     const crate = M(0xc89a62, { map: TX.wood, roughness: .85 });
     [[-2.6, 0xc8302a], [-1.6, 0xe8902a], [2.0, 0x6aa84f]].forEach(([x, c]) => { mesh(G.box, crate, x, .55, 4.0, g, .8, .5, .55); const fr = []; for (let i = 0; i < 14; i++) fr.push([x + rand(-.32, .32), .85 + rand(0, .1), 4.0 + rand(-.2, .2), .09, .09, .09]); instanced(G.sphLo, M(c, { roughness: .45, clearcoat: .4 }), fr, g, false); });
     mesh(G.cyl, crate, 3.1, .75, 3.9, g, .35, .9, .35); for (const y of [.45, 1.05]) mesh(new THREE.TorusGeometry(.355, .02, 6, 24), M(0x3a3438, { metalness: .5 }), 3.1, y, 3.9, g).rotation.x = Math.PI / 2;
-    mesh(G.box, M(0x2f5f9a, { roughness: .5 }), 1.0, .5, 4.1, g, .6, .4, .45);
+    { const cr = makeMilkCarrier(); cr.position.set(1.0, .3, 4.1); cr.scale.setScalar(1.3); g.add(cr); const cr2 = makeMilkCarrier(); cr2.position.set(1.0, .9, 4.05); cr2.rotation.y = .2; cr2.scale.setScalar(1.3); g.add(cr2); }
     const chalk = mesh(new THREE.PlaneGeometry(.7, .9), new THREE.MeshStandardMaterial({ map: canvasTex(128, 160, (gg, w, h) => { gg.fillStyle = '#2a2e2c'; gg.fillRect(0, 0, w, h); gg.strokeStyle = '#a07a4a'; gg.lineWidth = 10; gg.strokeRect(0, 0, w, h); gg.fillStyle = '#f4f1ea'; gg.font = '700 26px Georgia, serif'; gg.textAlign = 'center'; gg.fillText('FRESH', w / 2, 60); gg.fillText('MILK', w / 2, 95); gg.font = '22px Georgia, serif'; gg.fillText('today', w / 2, 130); }), roughness: .9 }), -3.0, .9, 4.7, g); chalk.rotation.x = -.2;
     store.door = V3(GROCERY_X + 1, gy + .3, -6.8);
   }
-  // the country schoolhouse: red boards, white trim, a bell in a little tower, a flag
-  const pschool = {};
-  { const gy = parkH(PSCHOOL_X, -7), g = new THREE.Group(); g.position.set(PSCHOOL_X + 1.5, gy, -11); P.add(g);
-    const red = M(0xffffff, { map: TX.wood, color: 0xa83a2c, roughness: .8 }), white = M(0xf4f1ea, { roughness: .6 }), roof = M(0x4a4e58, { roughness: .85 });
-    mesh(G.box, red, 0, 1.9, 0, g, 6, 3.8, 8);
-    const tri = new THREE.Shape(); tri.moveTo(-3.3, 0); tri.lineTo(3.3, 0); tri.lineTo(0, 2.2); tri.closePath();
-    mesh(new THREE.ExtrudeGeometry(tri, { depth: 8.4, bevelEnabled: false }), roof, 0, 3.8, -4.2, g);
-    mesh(new THREE.ExtrudeGeometry(tri, { depth: .1, bevelEnabled: false }), red, 0, 3.8, 3.95, g, .9, .9, 1);
-    for (const x of [-3, 3]) mesh(G.box, white, x, 1.9, 4.02, g, .16, 3.8, .1);
-    mesh(G.box, white, 0, 1.25, 4.04, g, 1.7, 2.5, .06); for (const sd of [-1, 1]) mesh(G.box, M(0x7a2a22, { roughness: .6 }), sd * .38, 1.2, 4.08, g, .7, 2.3, .04);
-    for (const sd of [-1, 1]) { mesh(G.box, white, sd * 2, 2.1, 4.04, g, 1.1, 1.4, .06); mesh(G.box, M(0x7e9cb2, { roughness: .06, metalness: .35 }), sd * 2, 2.1, 4.07, g, .9, 1.2, .03); }
-    mesh(G.box, M(0xd9cfb8, { roughness: .9 }), 0, .15, 4.9, g, 2.6, .3, 1.6);
-    mesh(G.box, white, 0, 6.6, 2.6, g, 1.3, 1.2, 1.3); for (const [x, z] of [[-.55, -.55], [.55, -.55], [-.55, .55], [.55, .55]]) mesh(G.box, white, x, 7.6, 2.6 + z, g, .16, .9, .16);
-    mesh(G.cone, roof, 0, 8.6, 2.6, g, 1.05, 1.2, 1.05).rotation.y = Math.PI / 4;
-    const bell = new THREE.Group(); bell.position.set(0, 8.0, 2.6); bell.userData.keep = true; g.add(bell);
-    mesh(new THREE.CylinderGeometry(.14, .38, .6, 20, 1, true), M(0xc8962a, { metalness: .85, roughness: .3, side: THREE.DoubleSide }), 0, -.32, 0, bell);
-    pschool.bell = bell;
-    const sign = mesh(new THREE.PlaneGeometry(2.4, .5), new THREE.MeshStandardMaterial({ map: signTex('SCHOOL', '#f4f1ea', '#2a2e3a', 512, 104, 70, { family: 'Georgia, serif' }), roughness: .6 }), 0, 4.6, 4.06, g); sign.castShadow = false;
-    mesh(G.cyl, M(0xdddddd, { metalness: .7, roughness: .3 }), -4.4, 3.5, 4.5, g, .06, 7, .06);
-    pschool.door = V3(PSCHOOL_X + 1.5, gy + .3, -6.4);
+  // the magical tree: a giant trunk with five branches to climb, a canopy in blossom, fireflies
+  const magic = { steps: [] };
+  { const tx = TREE.x, tz = TREE.z, gy = parkH(tx, tz), g = new THREE.Group(); g.position.set(tx, gy, tz); P.add(g);
+    const bark = M(0xffffff, { map: TX.bark, normalMap: TX.barkN, roughness: .95, color: 0xa07a5a });
+    strand(new THREE.CatmullRomCurve3([V3(0, -.3, 0), V3(.2, 4, 0), V3(-.2, 8, .1), V3(0, 12, 0)]), 1.25, .55, bark, g, 16, 18);
+    for (let i = 0; i < 6; i++) { const a = i * 1.05 + .3; strand(new THREE.CatmullRomCurve3([V3(0, .8, 0), V3(Math.cos(a) * 1.4, .2, Math.sin(a) * 1.4), V3(Math.cos(a) * 2.2, -.2, Math.sin(a) * 2.2)]), .45, .12, bark, g, 8, 8); }
+    // the climbing branches zig-zag up the front, each with a flat pad to stand on
+    const pads = [[-1.9, 2.2, 1.5], [1.8, 4.1, 1.7], [-1.7, 6.0, 1.8], [1.6, 7.9, 1.7], [0, 9.9, 1.5]];
+    pads.forEach(([x, y, z], i) => {
+      strand(new THREE.CatmullRomCurve3([V3(0, y - .5, 0), V3(x * .55, y - .2, z * .5), V3(x * 1.1, y - .15, z)]), .32, .2, bark, g, 10, 10);
+      const pad = mesh(G.rbox, bark, x, y - .14, z, g, 1.3, .26, 1.0);
+      magic.steps.push({ pos: V3(tx + x, gy + y, tz + z), pad });
+    });
+    // a big crown of leaves and blossoms around the back and the sides, open at the front
+    const cols = [0x5aa848, 0x6ab84e, 0xf0a8c8, 0xd8b0f0, 0x4f9a3e];
+    for (let i = 0; i < 26; i++) { const a = rand(-.4, Math.PI + .4), r = rand(2.2, 4.6), y = rand(8, 14.5); const x = Math.cos(a) * r, z = -Math.sin(a) * r * .9 - .4;
+      mesh(BLOBS[i % 4], leafM(cols[i % 5]), x, y, z, g, rand(1.4, 2.2), rand(1.1, 1.6), rand(1.4, 2.0)); }
+    for (let i = 0; i < 60; i++) { const a = rand(0, Math.PI * 2), r = rand(1.5, 4.5); mesh(G.sphLo, M([0xfff2a0, 0xffc8e0, 0xc8f0ff][i % 3], { emissive: [0xffe060, 0xff90c0, 0x80d8ff][i % 3], emissiveIntensity: 1.2 }), Math.cos(a) * r, rand(3, 14), Math.sin(a) * r * .8, g, .06); }
+    magic.top = V3(tx, gy + 9.9, tz + 1.5);
+  }
+  // the magical garden: an arch of roses, hedges, flower beds, a birdbath, and big flowers to pick at the front
+  const garden = { picks: [] };
+  { const gx = GARDEN_X + 1, gy = parkH(gx, -7), g = new THREE.Group(); g.position.set(gx, gy, -9); P.add(g);
+    const hedge = leafM(0x3f7a36), white = M(0xf4f1ea, { roughness: .6 }), soil = M(0x5a4030, { roughness: 1 });
+    for (const sd of [-1, 1]) { mesh(G.rbox, hedge, sd * 6.5, .55, 0, g, .9, 1.1, 8); mesh(G.rbox, hedge, sd * 4, .55, -4, g, 5.5, 1.1, .9); }
+    // a white arch covered in climbing roses
+    const archC = new THREE.CatmullRomCurve3([V3(-1.3, 0, 3.6), V3(-1.3, 2.4, 3.6), V3(0, 3.3, 3.6), V3(1.3, 2.4, 3.6), V3(1.3, 0, 3.6)]);
+    strand(archC, .07, .07, white, g, 30, 8);
+    for (let i = 0; i < 30; i++) { const pt = archC.getPointAt(rand(.05, .95)); mesh(G.sphLo, M([0xc8202e, 0xf08aa8, 0xf4f1ea][i % 3], { roughness: .5 }), pt.x + rand(-.15, .15), pt.y, pt.z + rand(-.15, .15), g, .1); mesh(BLOBS[i % 4], hedge, pt.x, pt.y, pt.z - .05, g, .14); }
+    // beds of flowers
+    const beds = [];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) { const bx = (c ? 1 : -1) * 3, bz = -2.6 + r * 1.6; mesh(G.box, soil, bx, .06, bz, g, 4.2, .12, 1.1); for (let i = 0; i < 26; i++) beds.push([gx + bx + rand(-1.9, 1.9), gy + .3, -9 + bz + rand(-.4, .4), .09, .09, .09, 0, [0xc8202e, 0xf08aa8, 0xf6c21e, 0xfbfaf4, 0x7a4ac8, 0xff8a3a][(r * 2 + c + i) % 6]]); }
+    instanced(G.sphLo, M(0xffffff, { roughness: .5 }), beds, P, false);
+    mesh(G.cyl, white, 0, .5, -1, g, .12, 1, .12); mesh(new THREE.CylinderGeometry(.6, .3, .2, 24), white, 0, 1.05, -1, g); mesh(G.cyl, M(0x7fb8d0, { roughness: .05, metalness: .2 }), 0, 1.12, -1, g, .5, .02, .5);
+    // the big flowers to pick, along the front
+    FLOWER_KINDS.forEach((k, i) => { const f = makeFlower(k); f.scale.setScalar(1.7); f.position.set(-3.1 + i * 1.25, .1, 4.25); g.add(f); f.userData.home = { parent: g, pos: f.position.clone() }; f.userData.keep = true; garden.picks.push(f); });
+    mesh(G.box, soil, 0, .06, 4.25, g, 8, .12, .7);
+    garden.stand = V3(gx, gy, -3.6);
+  }
+  // home: a cottage with a porch, flower boxes, a picket fence and a front yard full of flowers
+  const home = {};
+  { const hx = HOME_X + 1, gy = parkH(hx, -8), g = new THREE.Group(); g.position.set(hx, gy, -12); P.add(g);
+    const sid = TX.siding.clone(); sid.needsUpdate = true; repeat(sid, 4, 3);
+    const wallM = M(0xf2dcb0, { map: sid, roughness: .85 }), trim = M(0xf8f6f0, { roughness: .6 }), roofM = M(0x8a4a3a, { roughness: .85 });
+    mesh(G.box, wallM, 0, 2, 0, g, 7, 4, 5.5);
+    const tri = new THREE.Shape(); tri.moveTo(-3.9, 0); tri.lineTo(3.9, 0); tri.lineTo(0, 2.6); tri.closePath();
+    mesh(new THREE.ExtrudeGeometry(tri, { depth: 6, bevelEnabled: false }), roofM, 0, 4, -3, g);
+    mesh(new THREE.ExtrudeGeometry(tri, { depth: .1, bevelEnabled: false }), wallM, 0, 4, 2.76, g, .88, .88, 1);
+    mesh(G.cyl, trim, 0, 5.1, 2.86, g, .45, .06, .45).rotation.x = Math.PI / 2; mesh(G.cyl, M(0x7e9cb2, { roughness: .06, metalness: .35 }), 0, 5.1, 2.9, g, .36, .04, .36).rotation.x = Math.PI / 2;
+    mesh(G.box, M(0xa8584a), 2.2, 5.4, -1, g, .6, 2.4, .6);
+    mesh(G.box, trim, 0, 1.2, 2.78, g, 1.1, 2.3, .08); mesh(G.box, M(0x3a6a8a, { roughness: .4, clearcoat: .5 }), 0, 1.18, 2.8, g, .9, 2.1, .06); mesh(G.sph, M(0xd8b048, { metalness: .9, roughness: .25 }), .32, 1.15, 2.86, g, .05);
+    for (const sd of [-1, 1]) {
+      mesh(G.box, trim, sd * 2.2, 2.1, 2.78, g, 1.3, 1.5, .08); mesh(G.box, M(0x7e9cb2, { roughness: .06, metalness: .35, envMapIntensity: 1.5 }), sd * 2.2, 2.1, 2.82, g, 1.1, 1.3, .04);
+      for (const sh of [-1, 1]) mesh(G.box, M(0x3a6a8a, { roughness: .5 }), sd * 2.2 + sh * .82, 2.1, 2.8, g, .3, 1.5, .06);
+      mesh(G.box, M(0x8a5a36, { map: TX.wood }), sd * 2.2, 1.25, 2.95, g, 1.3, .25, .3); // flower box
+      for (let i = 0; i < 9; i++) mesh(G.sphLo, M([0xc8202e, 0xf08aa8, 0xfbfaf4][i % 3], { roughness: .5 }), sd * 2.2 - .55 + i * .14, 1.45, 2.97, g, .08);
+    }
+    mesh(G.box, M(0xc8b49a, { map: TX.wood }), 0, .2, 3.7, g, 4, .2, 1.8);
+    for (const x of [-1.8, 1.8]) mesh(G.cyl8, trim, x, 1.7, 4.45, g, .08, 3, .08);
+    mesh(G.box, roofM, 0, 3.25, 3.7, g, 4.3, .12, 2.1);
+    // the front yard: a stone path, flower beds, a picket fence with a gate, a heart sign
+    for (let i = 0; i < 5; i++) mesh(G.cyl, M(0xb8b0a0, { roughness: .9 }), rand(-.1, .1), .03, 5 + i * .8, g, .32, .06, .3);
+    const fl = []; for (let i = 0; i < 160; i++) { const sd = i % 2 ? 1 : -1, x = sd * rand(.9, 3.4), z = rand(4.8, 8.2); fl.push([hx + x, gy + .25, -12 + z, .1, .1, .1, 0, [0xc8202e, 0xf08aa8, 0xf6c21e, 0xfbfaf4, 0x7a4ac8, 0xff8a3a][i % 6]]); }
+    instanced(G.sphLo, M(0xffffff, { roughness: .5 }), fl, P, false);
+    for (let i = 0; i < 40; i++) { const sd = i % 2 ? 1 : -1; mesh(BLOBS[i % 4], leafM(0x4f9a3e), sd * rand(.9, 3.4), .12, rand(4.8, 8.2), g, .25, .18, .25); }
+    const pk = M(0xf8f6f0, { roughness: .6 });
+    for (let x = -3.8; x <= 3.8; x += .32) if (Math.abs(x) > .75) mesh(G.box, pk, x, .4, 8.6, g, .1, .8, .05);
+    for (const sd of [-1, 1]) mesh(G.box, pk, sd * 2.3, .55, 8.57, g, 3.1, .07, .04);
+    home.door = V3(hx, gy, -12 + 3.2); home.gate = V3(hx, gy, -12 + 8.0); home.mama = V3(hx + .2, gy, -12 + 7.3);
   }
   // the two saddled horses wait in the paddock, by the gate: pink for Joey, yellow for Wazzy
   const mounts = {
@@ -234,22 +286,26 @@ export function buildPark() {
   });
   const pickSpot = u => { u.tx = rand(PADDOCK.x0 + 1, PADDOCK.x1 - 1); u.tz = rand(PADDOCK.z0 + 1, PADDOCK.z1 - .5); };
   // a few butterflies near the path
-  const bfs = []; for (let i = 0; i < 10; i++) {
+  const birds = [0xe8423a, 0x3a8ad8, 0xf2c21e, 0x8a5ac8, 0xf08aa8].map((c, i) => { const b = makeBird(c); P.add(b); b.userData.ph = i * 1.3; b.userData.r = rand(3.5, 6); b.userData.h = rand(6, 13); b.userData.sp = rand(.5, .9) * (i % 2 ? 1 : -1); return b; });
+  const bfs = []; for (let i = 0; i < 16; i++) {
     const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: [0xf0a030, 0xf4f1ea, 0x6a9ad8][i % 3], side: THREE.DoubleSide, roughness: .6 });
     const wings = [1, -1].map(s => { const w = new THREE.Mesh(new THREE.CircleGeometry(.08, 10), m); w.geometry.translate(0, 0, 0); const p = new THREE.Group(); p.add(w); w.position.z = s * .07; w.rotation.x = Math.PI / 2; g.add(p); return p; });
-    g.userData = { wings, ph: rand(0, 6), cx: rand(P_X0, P_X1), cz: rand(-5, 5) }; P.add(g); bfs.push(g);
+    g.userData = { wings, ph: rand(0, 6), cx: i < 6 ? TREE.x + rand(-4, 4) : rand(P_X0, P_X1), cz: i < 6 ? TREE.z + 3 : rand(-5, 5), fixed: i < 6 }; P.add(g); bfs.push(g);
   }
   return {
-    group: P, fall, fish, rainbow, foam, herd, stream, pond, mounts, store, pschool,
+    group: P, fall, fish, rainbow, foam, herd, stream, pond, mounts, store, magic, garden, home,
     reset() {
       herd.forEach(u => { u.x = rand(PADDOCK.x0 + 1, PADDOCK.x1 - 1); u.z = rand(PADDOCK.z0 + 1, PADDOCK.z1 - .5); pickSpot(u); u.greet = null; u.state = 'walk'; u.hop = u.rear = 0; });
       rainbow.children.forEach(r => r.material.opacity = 0); fish.visible = false;
+      garden.picks.forEach(f => { const hm = f.userData.home; hm.parent.add(f); f.position.copy(hm.pos); f.rotation.set(0, 0, 0); f.scale.setScalar(1.7); });
       [[mounts.pink, GATE_X - .8, -7.6], [mounts.yellow, GATE_X + 1.4, -8.4]].forEach(([h, x, z]) => { if (h.parent !== P) P.add(h); h.userData.seat.clear(); h.userData.bag.children.filter(c => c.userData.milk).forEach(c => h.userData.bag.remove(c)); h.position.set(x, parkH(x, z), z); h.rotation.set(0, -Math.PI / 2, 0); h.userData.body.position.set(0, 0, 0); h.userData.body.rotation.set(0, 0, 0); });
     },
     update(t, dt, near) {
       fallTex.offset.y += dt * 1.1; ft2.offset.y += dt * .8; water.map.offset.x += dt * .01; sw.map.offset.y -= dt * .25;
       foam.forEach((m, i) => m.scale.setScalar(.33 + Math.sin(t * 6 + i * 1.7) * .08));
-      bfs.forEach(b => { const u = b.userData; if (Math.abs(u.cx - near.x) > 30) u.cx = near.x + rand(-25, 25);
+      birds.forEach(b => { const u = b.userData, a = t * u.sp + u.ph; b.position.set(TREE.x + Math.cos(a) * u.r, parkH(TREE.x, TREE.z) + u.h + Math.sin(t * 1.3 + u.ph) * .6, TREE.z + Math.sin(a) * u.r * .8);
+        b.rotation.y = -a - Math.sign(u.sp) * Math.PI / 2; u.wings.forEach((w, i) => w.rotation.x = (i ? -1 : 1) * Math.sin(t * 18 + u.ph) * .9); });
+      bfs.forEach(b => { const u = b.userData; if (!u.fixed && Math.abs(u.cx - near.x) > 30) u.cx = near.x + rand(-25, 25);
         b.position.set(u.cx + Math.sin(t * .4 + u.ph) * 4, parkH(u.cx, u.cz) + 1.2 + Math.sin(t * 1.3 + u.ph) * .5, u.cz + Math.cos(t * .5 + u.ph) * 2);
         b.rotation.y = t * .4 + u.ph; u.wings.forEach((w, i) => w.rotation.x = (i ? -1 : 1) * Math.sin(t * 22 + u.ph) * .9); });
       herd.forEach(u => {

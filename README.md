@@ -35,9 +35,16 @@ tower, an ice cream parlor, a red-brick school with a bell tower and a school bu
   entrance, and a tap hands over the books. Confetti.
 
 **Unicorn Ranch**, through Pinkytown Park with Wazzy along (his helmet drops onto his head
-at the start): a dirt path over rolling hills (slow uphill, fast downhill, the bikes tilt),
-a waterfall by a wooden bridge (tap the water for a splash, a jumping fish and a rainbow),
-then a red barn and a paddock of unicorns that run to the fence; tap them to say hello.
+at the start), over rolling hills (slow uphill, much faster downhill, the bikes tilt):
+- The waterfall: Joey climbs to the top and you pick his jump (cannonball, twirl or big
+  flip). The splash soaks Rosy and Wazzy; three taps on the towel dry Joey, then his helmet
+  goes back on.
+- The ranch: Joey rides a pink horse, Wazzy a yellow one; Rosy stays on her bike.
+- The grocery store: the owl grocer hands Joey a carrier of six milk bottles for Mama.
+- The magical tree: birds and butterflies; tap the glowing branches to climb past the
+  monkeys to a popsicle for Jazzy at the top.
+- The magical garden: tap six flowers to make a bouquet.
+- Home: Mama Bear waits in the front yard. Say hello, give her the milk and the flowers.
 
 How it is built (`bike/`): `core.js` (renderer, sky and sunlight, textures drawn in code with
 normal maps, materials, sound, voice), `chars.js` (bikes, characters with sculpted heads and

@@ -460,6 +460,8 @@ export const SFX = {
     for (let i = 0; i < 12; i++) tone({ f: rand(500, 1500), f2: rand(250, 600), at: now() + .25 + i * rand(.04, .09), d: .1, v: .05 }); },
   giggle: () => [0, .08, .16, .24, .32].forEach((t, i) => tone({ f: 900 + i * 110, f2: 1400 + i * 90, at: now() + t, d: .07, v: .05, type: 'triangle' })),
   rub: () => noise({ d: .2, v: .18, f1: 1800, f2: 3200, q: .9 }),
+  monkey: () => [0, .14, .28, .5, .62].forEach((t, i) => tone({ f: i < 3 ? 520 + i * 60 : 900, f2: i < 3 ? 760 + i * 60 : 1300, at: now() + t, d: .11, v: .07, type: 'triangle' })),
+  tweet: () => [0, .09, .18].forEach(t => tone({ f: rand(2600, 3400), f2: rand(3600, 4200), at: now() + t, d: .06, v: .035 })),
   arrive: () => [784, 988, 1175].forEach((f, i) => tone({ f, at: now() + i * .09, d: .4, v: .07, type: 'triangle' })),
 };
 // a bouncy little tune (original), quiet under the voice

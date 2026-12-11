@@ -1,17 +1,18 @@
 // Joey's Bike Rides: the game. Joey the T-Rex and Rosy the unicorn ride their bikes; you steer.
 // Helmets first, every ride. School: a kitty in a tree, ice cream, picking up Wazzy, then school.
-// Unicorn Ranch: through Pinkytown Park, up and down hills, a waterfall, then the ranch.
-import { THREE, TEST, FAST, $, rand, clamp, lerp, V3, E, sleep, lerpAngle, renderer, scene, camera, onResize, sun, rim, SUN_DIR, paint, G, mesh, glowTex, heartTex, renderFrame, lowQuality,
+// Unicorn Ranch: through Pinkytown Park: a waterfall jump, horses at the ranch, milk, a magical tree, a garden, home to Mama.
+import { THREE, TEST, FAST, $, rand, clamp, lerp, V3, E, sleep, lerpAngle, renderer, scene, camera, onResize, sun, rim, SUN_DIR, paint, G, M, mesh, glowTex, heartTex, renderFrame, lowQuality,
   SFX, audioOn, say, setLines, tween, onFrame, offFrame, runFrame, clock, burst, confetti } from './core.js';
-import { makeRider, poseRider, makeHelmet, wearHelmet, HELMETS, makeCat, makeCone, FLAVORS, HIP, SEAT, GRIP_X, GRIP_Y, GRIP_Z, WR, blink, makeOwl, animOwl, makeBook, setWet, makeMilk, makeTowel } from './chars.js';
+import { makeRider, poseRider, makeHelmet, wearHelmet, HELMETS, makeCat, makeCone, FLAVORS, HIP, SEAT, GRIP_X, GRIP_Y, GRIP_Z, WR, blink, makeOwl, animOwl, makeBook, setWet, makeMilk, makeTowel,
+  makeMilkCarrier, makeMonkey, makePopsicle, makeBear } from './chars.js';
 import { buildTown, waveFlags, START_X, CAT_X, TEACH_X, ICE_X, FRIEND_X, SCHOOL_X, TOWN_Z, X0, X1, WAZZY_DOOR } from './town.js';
-import { buildPark, parkGround, parkBlocked, parkH, bridgeH, FALLS_X, RANCH_X, GROCERY_X, PSCHOOL_X, LEDGE, GATE_X, PADDOCK } from './park.js';
+import { buildPark, parkGround, parkBlocked, parkH, bridgeH, FALLS_X, RANCH_X, GROCERY_X, TREE_X, TREE, GARDEN_X, HOME_X, LEDGE, GATE_X, PADDOCK } from './park.js';
 
 // ───────────────────────── voice lines ─────────────────────────
 // m = moods, used for the pace when the lines are generated (tools/generate-bike-voice.py)
 const LINES = [
   { k: 'intro', t: "Good morning, Joey! It's time to ride to school, with Rosy!", m: 'happy' },
-  { k: 'intro2', t: 'Good morning, Joey! Today, Joey, Rosy and Wazzy are riding through the magical park, past the unicorn ranch, all the way to school!', m: 'happy' },
+  { k: 'intro2', t: 'Good morning, Joey! Today, Joey, Rosy and Wazzy are riding through the magical park, past the unicorn ranch, and all the way home to Mama!', m: 'happy' },
   { k: 'helmetJoey', t: 'But wait! Joey, you need to wear your helmet! Which helmet do you want?', m: 'question' },
   { k: 'helmetOn', t: 'Click! Helmet on. Safe and snug!', m: 'happy' },
   { k: 'helmetUni', t: 'Rosy needs a helmet too! Which one for Rosy?', m: 'question' },
@@ -48,8 +49,11 @@ const LINES = [
   { k: 'hillUp', t: 'Up, up, up the big hill! Keep pedaling!', m: 'excited' },
   { k: 'hillDown', t: 'Wheee! Down the hill we go!', m: 'celebrate' },
   { k: 'fallsJump', t: 'Look at the big waterfall! Joey wants to jump in! First, the helmet comes off.', m: 'excited' },
-  { k: 'tapJump', t: 'Joey is at the top! Tap Joey, to jump!', m: 'excited' },
-  { k: 'jumpHint', t: 'Tap Joey, to jump in the water!', m: 'gentle' },
+  { k: 'jumpPick', t: 'Joey is at the top! How should Joey jump? A cannonball, a twirl, or a big flip?', m: 'question' },
+  { k: 'jumpHint', t: 'Pick a jump!', m: 'gentle' },
+  { k: 'jumpBall', t: 'Cannonball!', m: 'celebrate' },
+  { k: 'jumpTwirl', t: 'Twirly, twirly, whee!', m: 'celebrate' },
+  { k: 'jumpFlip', t: 'A big, big flip!', m: 'celebrate' },
   { k: 'splash', t: 'Splash! Oh no, Rosy and Wazzy got all wet too!', m: 'celebrate' },
   { k: 'towel', t: 'Joey is soaking wet! Tap the towel, to dry him off!', m: 'happy' },
   { k: 'towelHint', t: 'Tap the towel!', m: 'gentle' },
@@ -62,8 +66,27 @@ const LINES = [
   { k: 'grocery', t: "Here's the grocery store. Mama needs some milk! Let's get some.", m: 'happy' },
   { k: 'grocerHi', t: 'Good morning! Fresh milk for Mama? Tap the milk!', m: 'happy' },
   { k: 'milkHint', t: 'Tap the milk!', m: 'gentle' },
-  { k: 'milkGot', t: "Here's your milk. Say hello to Mama!", m: 'happy' },
-  { k: 'milkBag', t: "Into the saddle bag it goes. Now, let's ride to school!", m: 'excited' },
+  { k: 'milkGot', t: 'Here you go, Joey! Six bottles of fresh milk, for your Mama. Thank you!', m: 'happy' },
+  { k: 'milkBag', t: "Into the saddle bag it goes. Let's keep riding!", m: 'excited' },
+  { k: 'tree', t: "Wow! Look at the magical tree! Birds and butterflies everywhere! Let's help Joey climb, all the way to the top!", m: 'excited' },
+  { k: 'climbHint', t: 'Tap the glowing branch, to climb!', m: 'gentle' },
+  { k: 'monkeys', t: 'Monkeys! Hello, monkeys! Ooh ooh, ah ah!', m: 'celebrate' },
+  { k: 'treeTop', t: 'Joey made it to the very top! And look! A popsicle, just for Jazzy! Tap the popsicle!', m: 'excited' },
+  { k: 'popHint', t: 'Tap the popsicle!', m: 'gentle' },
+  { k: 'popYum', t: 'Mmm, a rainbow popsicle! Thank you, Jazzy! Now, back down we go!', m: 'happy' },
+  { k: 'garden', t: "What a beautiful garden! Let's pick flowers for Mama. Tap a flower!", m: 'happy' },
+  { k: 'flowerHint', t: 'Tap a flower!', m: 'gentle' },
+  { k: 'flowerMore', t: 'So pretty! Pick another one!', m: 'happy' },
+  { k: 'bouquet', t: 'What a beautiful bouquet, for Mama!', m: 'celebrate' },
+  { k: 'home', t: "We're home! Look, Mama Bear is waiting for Joey! Say hello to Mama! Tap Mama!", m: 'excited' },
+  { k: 'mamaHintHi', t: 'Tap Mama, to say hello!', m: 'gentle' },
+  { k: 'mamaHi', t: "Hello, Joey! Hello, Rosy and Wazzy! I'm so happy to see you!", m: 'happy' },
+  { k: 'mamaMilk', t: 'Joey has a surprise for Mama! Tap the milk, to give it to Mama!', m: 'happy' },
+  { k: 'milkHint2', t: 'Tap the milk!', m: 'gentle' },
+  { k: 'mamaThanks', t: 'Thank you for the milk, Joey!', m: 'happy' },
+  { k: 'mamaFlowers', t: 'And now, the flowers! Tap the flowers, for Mama!', m: 'happy' },
+  { k: 'flowersHint', t: 'Tap the flowers!', m: 'gentle' },
+  { k: 'mamaYay', t: 'Oh, what beautiful flowers! Thank you, Joey. I love you! Welcome home, everybody!', m: 'celebrate' },
 ];
 setLines(LINES);
 
@@ -196,7 +219,7 @@ arrow.scale.setScalar(.75);
 
 // ───────────────────────── the riders ─────────────────────────
 let dyn = new THREE.Group(); scene.add(dyn);
-let joey, uni, friend, cat, owl = null, owlBooks = null, grocer = null, pteacher = null, friendRiding = false, mode = 'title';
+let joey, uni, friend, cat, owl = null, owlBooks = null, grocer = null, mama = null, monkeys = [], friendRiding = false, mode = 'title';
 const riders = () => [joey, uni, friend];
 function placeRider(r) {
   const y = groundAt(r.x, r.z), f = fwdOf(r.heading);
@@ -209,7 +232,7 @@ function buildCast(c) {
   joey = makeRider('joey', 0xc8302a); uni = makeRider('uni', 0x2a8f94); friend = makeRider('friend', 0xe8862a);
   [joey, uni, friend].forEach(r => dyn.add(r.root));
   Object.assign(joey, { x: START_X, z: .85, heading: 0, v: 0 }); Object.assign(uni, { x: START_X + 1.5, z: -.85, heading: 0, v: 0 });
-  extraColliders = []; cat = null; owl = null; grocer = null; pteacher = null;
+  extraColliders = []; cat = null; owl = null; grocer = null; mama = null; monkeys = [];
   if (c === 'school') {
     // Wazzy waits inside his house; his bike leans on the sidewalk
     Object.assign(friend, { x: FRIEND_X - 3.6, z: -2.75, heading: 0, v: 0 }); friend.onBike = false; friend.body.visible = false; friendRiding = false;
@@ -222,11 +245,15 @@ function buildCast(c) {
     owl.userData.wings.forEach(w => w.rotation.z = .95);
   } else {
     park.reset();
-    // the grocer, with a bottle of milk, at the store's door; the teacher at the country school
+    // the grocer, holding a carrier of six milk bottles, at the store's door
     grocer = makeOwl({ grocer: true }); grocer.position.copy(park.store.door); grocer.rotation.y = -Math.PI / 2; dyn.add(grocer);
-    const milk = makeMilk(); milk.position.set(.66, .74, 0); milk.scale.setScalar(1.6); grocer.userData.body.add(milk); grocer.userData.milk = milk;
+    const milk = makeMilkCarrier(); milk.position.set(.7, .62, 0); milk.rotation.y = Math.PI / 2; grocer.userData.body.add(milk); grocer.userData.milk = milk;
     grocer.userData.wings.forEach(w => w.rotation.z = .95);
-    pteacher = makeOwl(); pteacher.position.copy(park.pschool.door); pteacher.rotation.y = -Math.PI / 2; dyn.add(pteacher);
+    // monkeys on two of the magical tree's branches
+    monkeys = [1, 3].map(i => { const st = park.magic.steps[i], m = makeMonkey(), side = Math.sign(st.pos.x - TREE.x) || 1;
+      m.position.set(TREE.x + (st.pos.x - TREE.x) * .45, st.pos.y - .3, TREE.z + (st.pos.z - TREE.z) * .45 + .2); m.rotation.y = -Math.PI / 2 - side * .4; m.scale.setScalar(1.2); dyn.add(m); m.userData.wave = 0; return m; });
+    // Mama Bear waits in her front yard
+    mama = makeBear(); mama.position.copy(park.home.mama); mama.rotation.y = -Math.PI / 2; dyn.add(mama); mama.userData.wave = 0;
     Object.assign(friend, { x: START_X - 2.4, z: 0, heading: 0, v: 0 }); friendRiding = true;
   }
   riders().forEach(placeRider);
@@ -243,6 +270,9 @@ const ICONS = {
   school: '<svg viewBox="0 0 40 40"><path d="M4 18h32v18H4z" fill="#a83a2c"/><path d="M2 19L20 8l18 11z" fill="#4a4e58"/><path d="M16 4h8v8h-8z" fill="#f4f1ea"/><path d="M17 26h6v10h-6z" fill="#f4f1ea"/></svg>',
   falls: '<svg viewBox="0 0 40 40"><path d="M5 5h30v9H5z" fill="#8d8a84"/><path d="M14 13h12v19H14z" fill="#9fd0e8"/><path d="M17 15v15M23 15v15" stroke="#fff" stroke-width="2"/><ellipse cx="20" cy="33" rx="16" ry="5" fill="#6f9fb4"/></svg>',
   ranch: '<svg viewBox="0 0 40 40"><path d="M13 36l2-14q-5-3-4-10l7-6 4-3 2 4q6 2 8 9l2 9-5 2-4-6-2 19z" fill="#f2a2c2"/><path d="M18 6q-6 5-5 14l4-6z" fill="#d8487e"/><circle cx="27" cy="13" r="1.8" fill="#222"/></svg>',
+  tree: '<svg viewBox="0 0 40 40"><path d="M17 38l1-14h4l1 14z" fill="#8a5a36"/><circle cx="20" cy="15" r="12" fill="#5aa848"/><circle cx="13" cy="12" r="2.4" fill="#f0a8c8"/><circle cx="26" cy="18" r="2.4" fill="#f0a8c8"/><circle cx="22" cy="9" r="2" fill="#fff2a0"/><rect x="25" y="2" width="6" height="9" rx="2" fill="#f0506e"/><path d="M28 11v4" stroke="#d8b080" stroke-width="2"/></svg>',
+  garden: '<svg viewBox="0 0 40 40"><path d="M20 38V18M20 28q-6-2-8-7M20 26q6-1 8-6" stroke="#3f8a3a" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="20" cy="13" r="7" fill="#c8202e"/><circle cx="20" cy="13" r="3.4" fill="#9a1020"/><circle cx="10" cy="20" r="4" fill="#f6c21e"/><circle cx="30" cy="19" r="4" fill="#f08aa8"/></svg>',
+  home: '<svg viewBox="0 0 40 40"><path d="M6 20h28v16H6z" fill="#f2dcb0"/><path d="M3 21L20 7l17 14z" fill="#8a4a3a"/><path d="M17 26h6v10h-6z" fill="#3a6a8a"/><path d="M20 15c-2-3-6-1-4 2l4 3 4-3c2-3-2-5-4-2z" fill="#e8425a"/></svg>',
   grocery: '<svg viewBox="0 0 40 40"><path d="M15 4h10v5l3 5v22H12V14l3-5z" fill="#f6f3ea" stroke="#9ab" stroke-width="1"/><path d="M15 3h10v4H15z" fill="#c8302a"/><path d="M12 20h16v8H12z" fill="#2f5f9a"/><text x="20" y="26.5" font-size="6" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="700">MILK</text></svg>',
 };
 function setupTrack() {
@@ -268,7 +298,7 @@ async function parkRiders(x, uniDx = 1.5) {
 let bumpT = 0, wantHint = 0;
 function follow(r, tx, tz, dt) {
   const dx = tx - r.x, dz = tz - r.z, d = Math.hypot(dx, dz);
-  const want = d < .12 ? 0 : clamp(d * 3, 0, 12);
+  const want = d < .12 ? 0 : clamp(d * 3, 0, 28);
   r.v = (r.v || 0) + (want - (r.v || 0)) * Math.min(1, dt * 4);
   if (d < .01 || r.v < .01) return;
   const dir = Math.atan2(-dz, dx), diff = Math.abs(((dir - r.heading) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI), back = diff > 2.2 && d < 2.5;
@@ -283,7 +313,10 @@ onFrame((t, dt) => {
   if (course === 'ranch' && park) park.update(t, dt, joey);
   if (cat) blink(cat.userData.eyes, t, cat.userData.blinkSt);
   if (owl) animOwl(owl, t);
-  if (grocer) animOwl(grocer, t); if (pteacher) animOwl(pteacher, t);
+  if (grocer) animOwl(grocer, t);
+  monkeys.forEach((m, i) => { const u = m.userData; blink(u.eyes, t, u.blinkSt); u.body.rotation.x = Math.sin(t * 1.6 + i) * .08;
+    u.arms.forEach((a, j) => a.rotation.x = (j ? 1 : -1) * (u.wave * (2.3 + Math.sin(t * 9 + j) * .35) + (1 - u.wave) * .1)); u.head.rotation.y = Math.sin(t * .9 + i) * .3; });
+  if (mama) { const u = mama.userData; blink(u.eyes, t, u.blinkSt); u.arms[1].rotation.x = u.wave * (2.4 + Math.sin(t * 8) * .35); u.head.rotation.z = Math.sin(t * 1.1) * .05; }
   riders().forEach(r => {
     if (r.dryRate && r.wet > 0) setWet(r, Math.max(0, r.wet - dt * r.dryRate));
     if (r.wet > .05 && Math.random() < r.wet * dt * 40) { const p = V3(); r.body.getWorldPosition(p); burst(p.add(V3(rand(-.3, .3), rand(.1, 1.1), rand(-.3, .3))), { n: 1, colors: [0xcfeaf8], size: .05, speed: .05, up: -.3, grav: -9, life: .5 }); }
@@ -291,7 +324,8 @@ onFrame((t, dt) => {
   if (mode === 'drive') {
     const f = fwdOf(joey.heading);
     const slope = (groundAt(joey.x + f.x * .4, joey.z + f.z * .4) - groundAt(joey.x - f.x * .4, joey.z - f.z * .4)) / .8;
-    let want = cruise ? 10.5 * clamp(1 - slope * 1.4, .5, 1.5) : 0;
+    // uphill is a little slower; downhill is much faster, wheee!
+    let want = cruise ? 10.5 * (slope < 0 ? Math.min(2.4, 1 - slope * 3.2) : Math.max(.55, 1 - slope * 1.4)) : 0;
     if (FAST && cruise) want = 30;
     joey.v += (want - joey.v) * Math.min(1, dt * (Math.abs(want) > Math.abs(joey.v) ? 1.8 : 3.5));
     if (Math.abs(joey.v) < .02 && !want) joey.v = 0;
@@ -320,6 +354,7 @@ onFrame((t, dt) => {
     if (course === 'ranch') {
       if (!hill.up && joey.x > 146 && joey.x < 166) { hill.up = true; say('hillUp'); }
       if (!hill.down && joey.x > 169 && joey.x < 185) { hill.down = true; say('hillDown'); SFX.whee(); }
+      if (!hill.down2 && joey.x > 511 && joey.x < 528) { hill.down2 = true; say('hillDown'); SFX.whee(); }
     }
     // the next stop: a glowing ring there, and an arrow pointing the way
     const s = STOPS[stopIdx];
@@ -727,29 +762,36 @@ async function fallsStop() {
   joey.bike.g.attach(helmet); SFX.click();
   // across the bank and up the stepping stones to the diving rock
   await walkTo(joey, [hip(FALLS_X - 2.6, 1.1), hip(FALLS_X - 3.6, -2.6), hip(FALLS_X - 5.2, -7.0)]);
-  shot(V3(FALLS_X + 4.5, 3.2, 2.5), V3(FALLS_X - 3.2, 4.2, -10.5), { push: .02 });
+  shot(V3(FALLS_X + 6.0, 4.6, -2.6), V3(FALLS_X - 3.0, 5.0, -11), { push: .02 });
   for (const [x, y, z] of [[FALLS_X - 5.4, 1.9, -9.4], [FALLS_X - 5.0, 3.45, -11.2], [FALLS_X - 3.7, 5.1, -11.9], [FALLS_X - 2.7, 6.7, -11.9], [FALLS_X - 1.9, 7.6, -12.7], [FALLS_X - .9, 8.1, -12.4]]) await hopTo(joey, hip(x, z, y), .6, .45);
   await walkTo(joey, [hip(LEDGE.x, LEDGE.z, LEDGE.y)], 1.6); // to the edge, where the water pours over
   await turnBody(joey, -Math.PI / 2);
-  // from the pond's edge, looking up at Joey on the rock
-  shot(V3(FALLS_X + 1.0, .9, -3.4), V3(LEDGE.x, LEDGE.y + 1.1, LEDGE.z), { push: .03 });
+  // from the side of the pond, level with the top: Joey on the lip, the water pouring down under him
+  shot(V3(FALLS_X + 5.2, 7.6, -4.2), V3(LEDGE.x - .4, 6.4, LEDGE.z), { push: .02 });
   const wave = onFrame(t => joey.handOverride[1] = V3(.3, 1.0 + Math.sin(t * 9) * .12, -.4));
-  say('tapJump');
-  await waitTap([{ obj: joey.body, id: 'joey', r: 1.1 }], 'jumpHint');
+  say('jumpPick');
+  const kind = await pickJump();
   offFrame(wave); joey.handOverride[1] = null;
-  // the cannonball: a wide view of the pond with Rosy and Wazzy on either side
-  shot(V3(FALLS_X - .2, 4.0, 6.0), V3(FALLS_X - .6, 2.2, -8), { push: .01 });
-  await tween(.25, k => joey.body.position.y -= .01);
-  const from = joey.body.position.clone(), into = V3(FALLS_X - .4, -.5, -8.2); SFX.whee();
-  await tween(1.0, k => { joey.body.position.lerpVectors(from, into, k); joey.body.position.y += Math.sin(k * Math.PI) * 1.8; joey.body.rotation.z = -k * Math.PI * 2; }, E.lin);
-  joey.body.rotation.z = 0; joey.body.position.y = -1.6;
+  say({ ball: 'jumpBall', twirl: 'jumpTwirl', flip: 'jumpFlip' }[kind]);
+  // the jump: a wide view from the pond's side, with Rosy and Wazzy on either side
+  shot(V3(FALLS_X + 7.5, 4.6, -1.0), V3(FALLS_X - .8, 3.2, -9), { push: .01 });
+  const crouch = kind === 'flip' ? .14 : .08, b = joey.body;
+  await tween(.3, k => b.position.y -= crouch / 18);
+  const from = b.position.clone(), into = V3(FALLS_X - .4, -.5, -8.2), y0 = b.rotation.y; SFX.whee();
+  const H = { ball: 1.8, twirl: 1.3, flip: 3.2 }[kind], dur = { ball: 1.0, twirl: 1.15, flip: 1.4 }[kind];
+  await tween(dur, k => { b.position.lerpVectors(from, into, k); b.position.y += Math.sin(k * Math.PI) * H;
+    if (kind === 'ball') { b.rotation.z = -k * Math.PI * 2; b.scale.setScalar(1 - Math.sin(k * Math.PI) * .15); }
+    else if (kind === 'twirl') { b.rotation.y = y0 + k * Math.PI * 6; joey.handOverride[0] = V3(.1, 1.5, .25); joey.handOverride[1] = V3(.1, 1.5, -.25); }
+    else b.rotation.z = k * Math.PI * 2; }, E.lin);
+  b.scale.setScalar(1); b.rotation.y = y0; joey.handOverride[0] = joey.handOverride[1] = null;
+  joey.body.rotation.z = 0; joey.body.position.y = -1.6;  joey.body.rotation.z = 0; joey.body.position.y = -1.6;
   // SPLASH
   SFX.bigSplash();
-  const centre = V3(FALLS_X - .4, -.1, -8.2);
-  burst(centre, { n: 80, colors: [0xffffff, 0xd8eef8, 0xa8d4ea], size: .22, up: 8, speed: 4, grav: -12, life: 1.4 });
+  const centre = V3(FALLS_X - .4, -.1, -8.2), big = { ball: 1.2, twirl: .8, flip: 1.5 }[kind];
+  burst(centre, { n: Math.round(80 * big), colors: [0xffffff, 0xd8eef8, 0xa8d4ea], size: .22, up: 8, speed: 4, grav: -12, life: 1.4 });
   burst(centre, { n: 30, colors: [0xffffff], size: .4, up: 4, speed: 1.5, grav: -9, life: 1 });
   const col = mesh(new THREE.CylinderGeometry(.5, .9, 1, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xe8f6fc, transparent: true, opacity: .7, roughness: .1, side: THREE.DoubleSide, depthWrite: false }), centre.x, 0, centre.z, scene); col.castShadow = false;
-  tween(1.1, k => { col.scale.set(1 + k * .6, Math.sin(k * Math.PI) * 3.4 + .01, 1 + k * .6); col.position.y = col.scale.y / 2 - .2; col.material.opacity = .7 * (1 - k); }).then(() => scene.remove(col));
+  tween(1.1, k => { col.scale.set(1 + k * .6, Math.sin(k * Math.PI) * 3.4 * big + .01, 1 + k * .6); col.position.y = col.scale.y / 2 - .2; col.material.opacity = .7 * (1 - k); }).then(() => scene.remove(col));
   for (let i = 0; i < 3; i++) { const rg = mesh(new THREE.TorusGeometry(1, .05, 6, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, depthWrite: false }), centre.x, -.15, centre.z, scene); rg.rotation.x = Math.PI / 2; rg.castShadow = false;
     tween(1.8 + i * .3, k => { rg.scale.setScalar(.3 + k * (3 + i * .5)); rg.material.opacity = .8 * (1 - k); }, E.out).then(() => scene.remove(rg)); }
   // big drops fly over and soak Rosy and Wazzy
@@ -826,8 +868,8 @@ async function ranchStop() {
   const pink = park.mounts.pink, yellow = park.mounts.yellow;
   await Promise.all([walkHorse(pink, [V3(GATE_X, parkH(GATE_X, -4.6), -4.6), V3(RANCH_X + 4.4, groundAt(RANCH_X + 4.4, .9), .9)]),
     sleep(700).then(() => walkHorse(yellow, [V3(GATE_X, parkH(GATE_X, -4.6), -4.6), V3(RANCH_X + 4.4, groundAt(RANCH_X + 4.4, -1.8), -1.8)]))]);
-  shot(V3(RANCH_X + 3.2, 2.5, 8.2), V3(RANCH_X + 2.8, 1.4, -1), { push: .01 });
-  const rg = glowRing(pink.userData.body, 1.6, .9);
+  frame(V3(RANCH_X + 5.0, 1.5, .4), 6.5, .16, 5.6, -.6, false); // the whole pink horse, nose to tail
+  const rg = glowRing(pink.userData.body, 1.4, .55);
   say('horseHint');
   await waitTap([{ obj: pink.userData.body, id: 'pinkHorse', r: 1.4 }], 'horseHint');
   rg();
@@ -854,18 +896,18 @@ async function groceryStop() {
   await walkTo(joey, [hip(GROCERY_X + .8, -1.5), hip(door.x, -4.7, gy)]);
   await turnBody(joey, Math.PI / 2);
   shot(V3(GROCERY_X + 3.6, 1.9, -1.3), V3(door.x - .1, 1.45, door.z - .2), { push: .02 });
-  const gu = grocer.userData, milk = gu.milk, rg = glowRing(milk, .15, .17);
+  const gu = grocer.userData, milk = gu.milk, rg = glowRing(milk, .15, .38);
   const wave = onFrame(t => gu.wings[1].rotation.set(Math.sin(t * 7) * .35 + .9, 0, -.2));
   say('grocerHi');
   await waitTap([{ obj: milk, id: 'milk', r: .55 }, { obj: gu.body, id: 'grocer', r: 1.0 }], 'milkHint');
   rg(); offFrame(wave); gu.wings[1].rotation.set(0, 0, .95);
   // the milk into Joey's hand
-  scene.updateMatrixWorld(); const m0 = V3(); milk.getWorldPosition(m0); scene.attach(milk); milk.scale.setScalar(1.6);
+  scene.updateMatrixWorld(); const m0 = V3(); milk.getWorldPosition(m0); scene.attach(milk);
   const hand = V3(.55, .55, .3); joey.handOverride[0] = hand;
   const holder = new THREE.Group(); holder.position.copy(hand).add(V3(0, .05, 0)); joey.body.add(holder); scene.updateMatrixWorld();
   const m1 = V3(); holder.getWorldPosition(m1); SFX.pick();
   await tween(.6, k => { milk.position.lerpVectors(m0, m1, k); milk.position.y += Math.sin(k * Math.PI) * .5; });
-  holder.attach(milk); milk.position.set(0, -.05, 0); milk.rotation.set(0, 0, 0);
+  holder.attach(milk); milk.position.set(.05, -.2, 0); milk.rotation.set(0, Math.PI / 2, 0);
   await say('milkGot');
   // back to the horse; the milk goes in the saddlebag, and up Joey climbs
   frame(V3(GROCERY_X + 1.5, 1.8, -3.5), 12, .16, 12);
@@ -874,33 +916,199 @@ async function groceryStop() {
   scene.updateMatrixWorld(); const b0 = V3(); milk.getWorldPosition(b0); const bag = joey.horse.userData.bag, b1 = V3(); bag.getWorldPosition(b1); b1.y += .12;
   scene.attach(milk); joey.handOverride[0] = null; joey.body.remove(holder);
   await tween(.6, k => { milk.position.lerpVectors(b0, b1, k); milk.position.y += Math.sin(k * Math.PI) * .4; });
-  bag.attach(milk); milk.userData.milk = true; SFX.pop();
+  bag.attach(milk); milk.position.set(0, .14, 0); milk.rotation.set(0, Math.PI / 2, 0); milk.scale.setScalar(.8 / joey.horse.userData.s); milk.userData.milk = true; milk.userData.carrier = true; SFX.pop();
   await mountHorse(joey, joey.horse);
   joey.heading = 0;
   doneStop();
   await say('milkBag');
 }
 
-// ───────────────────────── the country school, at the end of the park ─────────────────────────
-async function parkSchoolEnd() {
-  const sx = PSCHOOL_X + 1.5, tu = pteacher.userData;
-  frame(V3(sx - 1, 3.2, -5.5), 17, .16, 19);
-  await parkRiders(PSCHOOL_X + .5);
+// ───────────────────────── the waterfall: three big buttons to pick a jump ─────────────────────────
+function pickJump() {
+  const ov = $('#jumps'); ov.classList.remove('hide');
+  return new Promise(res => {
+    let hintT; const hint = () => { say('jumpHint'); hintT = setTimeout(hint, 10000); }; hintT = setTimeout(hint, 10000);
+    const btns = [...ov.querySelectorAll('[data-j]')];
+    const on = e => { audioOn(); clearTimeout(hintT); btns.forEach(b => b.removeEventListener('click', on)); ov.classList.add('hide'); SFX.pick(); res(e.currentTarget.dataset.j); };
+    btns.forEach(b => b.addEventListener('click', on));
+  });
+}
+// something carried in a hand: a holder at the hand, the thing inside it
+function holdIn(r, hand, obj, at = V3(0, 0, 0), rot = null) {
+  const hp = hand === 0 ? V3(.55, .55, .3) : V3(.55, .55, -.3);
+  r.handOverride[hand] = hp;
+  const holder = new THREE.Group(); holder.position.copy(hp).add(V3(0, .05, 0)); r.body.add(holder);
+  holder.add(obj); obj.position.copy(at); if (rot) obj.rotation.copy(rot);
+  return holder;
+}
+// fly a thing from where it is to (inside) a new parent, at a local position
+async function flyTo(obj, parent, at, { dur = .6, arc = .5, scale = null, rot = null } = {}) {
+  scene.updateMatrixWorld();
+  const a = V3(); obj.getWorldPosition(a); scene.attach(obj);
+  const probe = new THREE.Object3D(); probe.position.copy(at); parent.add(probe); scene.updateMatrixWorld();
+  const b = V3(); probe.getWorldPosition(b); parent.remove(probe);
+  const s0 = obj.scale.x;
+  await tween(dur, k => { obj.position.lerpVectors(a, b, k); obj.position.y += Math.sin(k * Math.PI) * arc; if (scale) obj.scale.setScalar(lerp(s0, scale, k)); });
+  parent.attach(obj); obj.position.copy(at); if (rot) obj.rotation.copy(rot);
+}
+// get down from the horse, on the side away from the others
+async function getDown(x) { standUp(joey); await hopTo(joey, hip(x + .2, -.7), .6, .55); }
+async function getUp(x) {
+  await walkTo(joey, [hip(x + .2, -.7)]); await turnBody(joey, -Math.PI / 2);
+  await mountHorse(joey, joey.horse); joey.heading = 0;
+}
+
+// ───────────────────────── the magical tree: climb to the top, a popsicle for Jazzy ─────────────────────────
+async function treeStop() {
+  const gy = groundAt(TREE.x, TREE.z + 3), st = park.magic.steps, top = st[st.length - 1].pos;
+  frame(V3(TREE.x, gy + 6.5, TREE.z + 1), 19, .08, 15);
+  await parkRiders(TREE_X, -2.4);
+  // the popsicle waits at the very top, turning and sparkling
+  const pop = makePopsicle(); pop.scale.setScalar(1.8); const popAt = top.clone().add(V3(.9, 1.0, .3)); pop.position.copy(popAt); dyn.add(pop);
+  const popSpin = onFrame(t => { if (pop.parent === dyn) { pop.rotation.y = t * 1.5; pop.position.y = popAt.y + Math.sin(t * 2.4) * .08; } });
+  const sparkle = setInterval(() => { if (pop.parent === dyn) burst(pop.position.clone().add(V3(0, .5, 0)), { n: 3, size: .08, speed: .6, life: .8 }); }, 600);
+  SFX.tweet(); const tweets = setInterval(() => SFX.tweet(), 2800);
+  say('tree');
+  await getDown(TREE_X);
+  await walkTo(joey, [hip(st[0].pos.x, TREE.z + 3.3)]);
+  await turnBody(joey, -Math.PI / 2);
+  let saidMonkeys = false;
+  for (let i = 0; i < st.length; i++) {
+    const p = st[i].pos;
+    shot(V3(TREE.x + 2.6, p.y + 1.0, TREE.z + 9.0), V3(TREE.x + .2, p.y + .3, TREE.z + 1.2), { cut: i === 0, speed: 2.2 });
+    const spot = new THREE.Object3D(); spot.position.copy(p); dyn.add(spot);
+    const rg = glowRing(spot, .2, .6);
+    await waitTap([{ obj: spot, id: 'branch', r: .9 }, { obj: joey.body, id: 'joeyClimb', r: .8 }], 'climbHint');
+    rg(); dyn.remove(spot);
+    await hopTo(joey, V3(p.x, p.y + .85, p.z), .9, .55);
+    turnBody(joey, -Math.PI / 2, .25);
+    // a monkey on the next branch says hello
+    const m = monkeys.find(m => Math.abs(m.position.y - (p.y - .3)) < .5);
+    if (m) { SFX.monkey(); tween(.3, k => m.userData.wave = k); setTimeout(() => tween(.4, k => m.userData.wave = 1 - k), 2600);
+      if (!saidMonkeys) { saidMonkeys = true; await say('monkeys'); } }
+  }
+  // the top: the popsicle
+  shot(V3(TREE.x + 2.4, top.y + 1.7, TREE.z + 6.6), V3(TREE.x + .5, top.y + 1.0, TREE.z + 1.4), { push: .01 });
+  SFX.chime();
+  say('treeTop');
+  const pr = glowRing(pop, .3, .45);
+  await waitTap([{ obj: pop, id: 'popsicle', r: .7 }], 'popHint');
+  pr(); offFrame(popSpin); clearInterval(sparkle); SFX.pick();
+  await turnBody(joey, -Math.PI / 2 + .5, .2);
+  const h = new THREE.Group(); const holder = holdIn(joey, 0, h);
+  await flyTo(pop, holder, V3(0, .05, 0), { scale: 1.0, rot: new THREE.Euler(0, 0, -.3) });
+  for (let i = 0; i < 3; i++) { await sleep(350); SFX.lick(); const pp = V3(); pop.getWorldPosition(pp); burst(pp.add(V3(0, .4, 0)), { n: 6, colors: [0xf0506e, 0xffd84a, 0x4aa8f0], size: .06, speed: 1 });
+    await tween(.3, k => { pop.children[1].scale.y = .36 * (1 - (i + k) / 3 * .7); joey.bounce = Math.sin(k * Math.PI) * .05; }); }
+  await say('popYum');
+  joey.body.remove(holder); joey.handOverride[0] = null;
+  // and back down, branch by branch
+  shot(V3(TREE.x + 3, gy + 5.5, TREE.z + 13), V3(TREE.x, gy + 5, TREE.z + 1), { speed: 2 });
+  for (let i = st.length - 2; i >= 0; i--) { const p = st[i].pos; await hopTo(joey, V3(p.x, p.y + .85, p.z), .4, .32); }
+  await hopTo(joey, hip(st[0].pos.x, TREE.z + 3.3), .5, .4);
+  frame(V3(TREE_X - .5, gy + 1.4, -1), 9, .2, 9);
+  await getUp(TREE_X);
+  clearInterval(tweets);
   doneStop();
-  say('school');
-  await sleep(1500);
-  shot(V3(sx + 3.4, 6.4, -1.5), V3(sx, 7.6, -8.4), { push: .04 });
-  SFX.schoolBell(); setTimeout(() => SFX.schoolBell(), 1400);
-  const bell = park.pschool.bell, swing = onFrame(t => bell.rotation.z = Math.sin(t * 9) * .45);
-  await say('schoolBell');
-  shot(V3(sx + 1.5, 3.0, 7.5), V3(sx - 1.5, 1.4, -3.5), { push: .01 });
-  const wave = onFrame(t => tu.wings[0].rotation.set(-Math.sin(t * 7) * .35 - .9, 0, -.2));
-  confetti(V3(sx - 2, 4, -3)); confetti(V3(sx + 2, 4, -4)); SFX.yay();
-  const hop = onFrame(t => { uni.bounce = Math.abs(Math.sin(t * 6 + 1)) * .15; joey.horseRear = Math.max(0, Math.sin(t * 3)) * .35; friend.horseRear = Math.max(0, Math.sin(t * 3 + 1.5)) * .3; });
-  SFX.neigh(1.15); setTimeout(() => SFX.neigh(1), 700);
-  await say('yay');
-  setTimeout(() => offFrame(swing), 2500);
-  await sleep(1500); offFrame(hop); offFrame(wave); uni.bounce = 0; joey.horseRear = friend.horseRear = 0;
+  await say('onward');
+}
+
+// ───────────────────────── the magical garden: a bouquet for Mama ─────────────────────────
+async function gardenStop() {
+  const gx = GARDEN_X + 1, gy = groundAt(gx, -3.6), picks = park.garden.picks;
+  frame(V3(GARDEN_X + 1, gy + 1.6, -5), 13, .2, 15);
+  await parkRiders(GARDEN_X, -2.4);
+  say('garden');
+  await getDown(GARDEN_X);
+  await walkTo(joey, [hip(gx - 4.4, -4.1)]);
+  await turnBody(joey, 0);
+  frame(V3(gx - 1.0, gy + 1.0, -4.6), 6.5, .3, 9.8);
+  const bunch = new THREE.Group(); const holder = holdIn(joey, 1, bunch);
+  const left = picks.slice();
+  for (let n = 0; n < picks.length; n++) {
+    const rings = left.map(f => glowRing(f.userData.head, 0, .2));
+    const id = await waitTap(left.map(f => ({ obj: f.userData.head, id: 'f' + picks.indexOf(f), r: .45 })), 'flowerHint');
+    rings.forEach(r => r()); const f = picks[+id.slice(1)]; left.splice(left.indexOf(f), 1);
+    SFX.pick(); const fp = V3(); f.userData.head.getWorldPosition(fp); burst(fp, { n: 10, size: .08 });
+    const a = (n - 2.5) * .2;
+    await flyTo(f, bunch, V3(Math.sin(a) * .03, -.28, Math.cos(n * 2.1) * .03), { scale: .8, arc: .7, dur: .55, rot: new THREE.Euler(Math.cos(n * 2.1) * .18, 0, a) });
+    if (n === 0) say('flowerMore');
+  }
+  // a pink ribbon around the stems
+  mesh(new THREE.TorusGeometry(.045, .018, 8, 20), M(0xf08aa8, { roughness: .4 }), 0, -.12, 0, bunch).rotation.x = Math.PI / 2;
+  SFX.sparkle(); const bp = V3(); bunch.getWorldPosition(bp); burst(bp.add(V3(0, .3, 0)), { n: 18 });
+  await say('bouquet');
+  // into the saddlebag, next to the milk, and on we go
+  await walkTo(joey, [hip(GARDEN_X + .2, -.7)]); await turnBody(joey, -Math.PI / 2);
+  const bag = joey.horse.userData.bag;
+  bunch.userData.milk = true; bunch.userData.bouquet = true;
+  await flyTo(bunch, bag, V3(-.22, .3, 0), { scale: 1 / joey.horse.userData.s, arc: .4 });
+  joey.body.remove(holder); joey.handOverride[1] = null;
+  await mountHorse(joey, joey.horse); joey.heading = 0;
+  doneStop();
+  await say('onward');
+}
+
+// ───────────────────────── home: Mama Bear, the milk and the flowers ─────────────────────────
+async function homeEnd() {
+  const hx = HOME_X + 1, gy = groundAt(hx, -2.2), mu = mama.userData, sx = HOME_X - 3;
+  frame(V3(hx - 1.2, gy + 2.2, -6.5), 15, .14, 16);
+  await parkRiders(sx, -2.4);
+  doneStop();
+  tween(.4, k => mu.wave = k);
+  say('home');
+  const rg = glowRing(mu.body, 1.2, .75);
+  await waitTap([{ obj: mu.body, id: 'mama', r: 1.1 }], 'mamaHintHi');
+  rg(); SFX.chime();
+  const hp = V3(); mu.head.getWorldPosition(hp); burst(hp.add(V3(0, .5, 0)), { n: 10, tex: heartTex, colors: [0xffffff], size: .22, up: 2, speed: .8 });
+  await say('mamaHi');
+  tween(.4, k => mu.wave = 1 - k);
+  // Joey hops down with the milk and the flowers; Mama comes out through the gate
+  const bag = joey.horse.userData.bag, carrier = bag.children.find(c => c.userData.carrier), bunch = bag.children.find(c => c.userData.bouquet);
+  await getDown(sx);
+  const h0 = holdIn(joey, 0, new THREE.Group()), h1 = holdIn(joey, 1, new THREE.Group());
+  const carry = [];
+  if (carrier) carry.push(flyTo(carrier, h0, V3(.05, -.2, 0), { scale: 1, rot: new THREE.Euler(0, Math.PI / 2, 0), arc: .3 }));
+  if (bunch) carry.push(flyTo(bunch, h1, V3(0, 0, 0), { scale: 1, arc: .3 }));
+  await Promise.all(carry);
+  const meet = V3(hx + .3, 0, -2.2);
+  const mamaWalk = (async () => {
+    const pts = [V3(hx, groundAt(hx, -3.0), -3.0), V3(meet.x, groundAt(meet.x, meet.z), meet.z)];
+    for (const p of pts) { const a = mama.position.clone(), d = a.distanceTo(p), y0 = mama.rotation.y, yaw = Math.atan2(-(p.z - a.z), p.x - a.x);
+      await tween(d / 1.4, k => { mama.position.lerpVectors(a, p, k); mu.body.position.y = Math.abs(Math.sin(k * d * 4)) * .04; mu.body.rotation.x = Math.sin(k * d * 4) * .04; mama.rotation.y = lerpAngle(y0, yaw, Math.min(1, k * 3)); }, E.lin); }
+    mu.body.position.y = 0; mu.body.rotation.x = 0; const y0 = mama.rotation.y; await tween(.4, k => mama.rotation.y = lerpAngle(y0, Math.PI, k));
+  })();
+  await walkTo(joey, [hip(hx - 3, -1.6), hip(hx - 1.0, -2.2)]);
+  await turnBody(joey, 0); await mamaWalk;
+  frame(V3(hx - .35, gy + 1.3, -2.2), 5.5, .2, 5.4);
+  // the milk
+  say('mamaMilk');
+  let g = carrier ? glowRing(carrier, .15, .38) : null;
+  await waitTap([{ obj: carrier || joey.body, id: 'giveMilk', r: .55 }, { obj: mu.body, id: 'mamaMilk', r: .9 }], 'milkHint2');
+  g && g(); SFX.pick();
+  tween(.4, k => mu.arms[0].rotation.z = k * 1.2);
+  if (carrier) await flyTo(carrier, mu.body, V3(.62, .95, .22), { arc: .4, rot: new THREE.Euler(0, Math.PI / 2, 0) });
+  joey.handOverride[0] = null; joey.body.remove(h0);
+  mu.head.getWorldPosition(hp); burst(hp.add(V3(0, .5, 0)), { n: 8, tex: heartTex, colors: [0xffffff], size: .2, up: 2, speed: .8 });
+  await say('mamaThanks');
+  // the flowers
+  say('mamaFlowers');
+  g = bunch ? glowRing(bunch, .2, .35) : null;
+  await waitTap([{ obj: bunch || joey.body, id: 'giveFlowers', r: .55 }, { obj: mu.body, id: 'mamaFlowers', r: .9 }], 'flowersHint');
+  g && g(); SFX.pick();
+  tween(.4, k => mu.arms[1].rotation.z = k * 1.3);
+  if (bunch) await flyTo(bunch, mu.body, V3(.62, 1.15, -.22), { arc: .4, rot: new THREE.Euler(0, 0, .5) });
+  joey.handOverride[1] = null; joey.body.remove(h1);
+  // Mama smells the flowers, then a big hug, hearts and confetti
+  await tween(.6, k => mu.head.rotation.z = -Math.sin(k * Math.PI) * .25);
+  SFX.chime(); SFX.sparkle();
+  await walkTo(joey, [hip(hx - .55, -2.2)], 1.2);
+  tween(.5, k => { mu.arms[0].rotation.z = 1.2 + k * .4; mu.arms[1].rotation.z = 1.3 + k * .3; });
+  for (let i = 0; i < 3; i++) setTimeout(() => { mu.head.getWorldPosition(hp); burst(hp.clone().add(V3(-.3, .3, 0)), { n: 10, tex: heartTex, colors: [0xffffff], size: .24, up: 2.4, speed: 1 }); }, i * 450);
+  shot(V3(hx - .2, gy + 2.6, 6.5), V3(hx - 1.6, gy + 1.2, -2.2), { push: .01 });
+  confetti(V3(hx - 2, gy + 4, -2)); confetti(V3(hx + 1.5, gy + 4, -3)); SFX.yay();
+  const hop = onFrame(t => { uni.bounce = Math.abs(Math.sin(t * 6 + 1)) * .15; if (friend.horse) friend.horseRear = Math.max(0, Math.sin(t * 3 + 1.5)) * .3; });
+  SFX.neigh(1); await say('mamaYay');
+  await sleep(1500); offFrame(hop); uni.bounce = 0; friend.horseRear = 0;
   showTitle();
 }
 
@@ -910,7 +1118,8 @@ async function run(c) {
   buildCast(c);
   mode = 'story'; showDrive(false); stopIdx = 0; hill = {};
   STOPS = c === 'ranch'
-    ? [{ x: FALLS_X, z: .85, icon: 'falls', fn: fallsStop }, { x: RANCH_X, z: .85, icon: 'ranch', fn: ranchStop }, { x: GROCERY_X, z: .85, icon: 'grocery', fn: groceryStop }, { x: PSCHOOL_X, z: .85, icon: 'school', fn: parkSchoolEnd }]
+    ? [{ x: FALLS_X, z: .85, icon: 'falls', fn: fallsStop }, { x: RANCH_X, z: .85, icon: 'ranch', fn: ranchStop }, { x: GROCERY_X, z: .85, icon: 'grocery', fn: groceryStop },
+      { x: TREE_X, z: .85, icon: 'tree', fn: treeStop }, { x: GARDEN_X, z: .85, icon: 'garden', fn: gardenStop }, { x: HOME_X - 3, z: .85, icon: 'home', fn: homeEnd }]
     : [{ x: CAT_X, z: .85, icon: 'cat', fn: catStop }, { x: TEACH_X, z: .85, icon: 'teacher', fn: teacherStop }, { x: ICE_X, z: .85, icon: 'ice', fn: iceStop }, { x: FRIEND_X, z: .85, icon: 'friend', fn: friendStop }, { x: SCHOOL_X, z: .85, icon: 'school', fn: schoolEnd }];
   setupTrack(); track.classList.remove('off');
   frame(V3(START_X + (c === 'ranch' ? 0 : .6), 1.6, 0), 9, .16, c === 'ranch' ? 10 : 8); snapCam();
@@ -946,7 +1155,7 @@ requestAnimationFrame(loop);
 
 if (TEST) window.__bike = {
   get mode() { return mode; }, get x() { return joey.x; }, get z() { return joey.z; }, get stop() { return stopIdx; }, get targets() { return targets.map(t => t.id); },
-  tap(id) { const t = targets.find(t => t.id === id); if (t) tapTarget(t); return !!t; },
+  tap(id) { const j = document.querySelector(`#jumps:not(.hide) [data-j="${id}"]`); if (j) { j.click(); return true; } const t = targets.find(t => t.id === id); if (t) tapTarget(t); return !!t; },
   play(c = 'school') { document.querySelector(`.course[data-c="${c}"]`).click(); },
   key(k, on) { if (k === 'fwd') setCruise(on); else input[k] = on; }, go(on) { setCruise(on); }, cam(m) { camMode = m; $('#cam').innerHTML = CAM_ICONS[m]; },
   near() { const s = STOPS[stopIdx]; joey.x = s.x - 4; joey.z = s.z; joey.heading = 0; uni.x = joey.x - 1; uni.z = -.85; if (friendRiding) { friend.x = joey.x - 3; friend.z = 0; } },
