@@ -1020,7 +1020,7 @@ async function gardenStop() {
   await getDown(GARDEN_X);
   await walkTo(joey, [hip(gx - 4.4, -4.1)]);
   await turnBody(joey, 0);
-  frame(V3(gx - 1.0, gy + 1.0, -4.6), 6.5, .3, 9.8);
+  frame(V3(gx - 1.0, gy + .8, -4.9), 6.5, .62, 9.8);
   const bunch = new THREE.Group(); const holder = holdIn(joey, 1, bunch);
   const left = picks.slice();
   for (let n = 0; n < picks.length; n++) {
