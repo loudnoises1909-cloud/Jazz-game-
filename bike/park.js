@@ -196,7 +196,7 @@ export function buildPark() {
     const crate = M(0xc89a62, { map: TX.wood, roughness: .85 });
     [[-2.6, 0xc8302a], [-1.6, 0xe8902a], [2.0, 0x6aa84f]].forEach(([x, c]) => { mesh(G.box, crate, x, .55, 4.0, g, .8, .5, .55); const fr = []; for (let i = 0; i < 14; i++) fr.push([x + rand(-.32, .32), .85 + rand(0, .1), 4.0 + rand(-.2, .2), .09, .09, .09]); instanced(G.sphLo, M(c, { roughness: .45, clearcoat: .4 }), fr, g, false); });
     mesh(G.cyl, crate, 3.1, .75, 3.9, g, .35, .9, .35); for (const y of [.45, 1.05]) mesh(new THREE.TorusGeometry(.355, .02, 6, 24), M(0x3a3438, { metalness: .5 }), 3.1, y, 3.9, g).rotation.x = Math.PI / 2;
-    { const cr = makeMilkCarrier(); cr.position.set(1.0, .3, 4.1); cr.scale.setScalar(1.3); g.add(cr); const cr2 = makeMilkCarrier(); cr2.position.set(1.0, .9, 4.05); cr2.rotation.y = .2; cr2.scale.setScalar(1.3); g.add(cr2); }
+    { const cr = makeMilkCarrier(); cr.position.set(2.3, .3, 4.1); cr.scale.setScalar(1.3); g.add(cr); const cr2 = makeMilkCarrier(); cr2.position.set(3.0, .3, 4.2); cr2.rotation.y = .2; cr2.scale.setScalar(1.3); g.add(cr2); }
     const chalk = mesh(new THREE.PlaneGeometry(.7, .9), new THREE.MeshStandardMaterial({ map: canvasTex(128, 160, (gg, w, h) => { gg.fillStyle = '#2a2e2c'; gg.fillRect(0, 0, w, h); gg.strokeStyle = '#a07a4a'; gg.lineWidth = 10; gg.strokeRect(0, 0, w, h); gg.fillStyle = '#f4f1ea'; gg.font = '700 26px Georgia, serif'; gg.textAlign = 'center'; gg.fillText('FRESH', w / 2, 60); gg.fillText('MILK', w / 2, 95); gg.font = '22px Georgia, serif'; gg.fillText('today', w / 2, 130); }), roughness: .9 }), -3.0, .9, 4.7, g); chalk.rotation.x = -.2;
     store.door = V3(GROCERY_X + 1, gy + .3, -6.8);
   }
