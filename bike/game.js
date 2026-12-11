@@ -767,7 +767,7 @@ async function fallsStop() {
   await walkTo(joey, [hip(LEDGE.x, LEDGE.z, LEDGE.y)], 1.6); // to the edge, where the water pours over
   await turnBody(joey, -Math.PI / 2);
   // from the side of the pond, level with the top: Joey on the lip, the water pouring down under him
-  shot(V3(FALLS_X + 5.2, 7.6, -4.2), V3(LEDGE.x - .4, 6.4, LEDGE.z), { push: .02 });
+  shot(V3(FALLS_X + 8.5, 9.4, -2.2), V3(LEDGE.x - .2, 7.9, LEDGE.z), { push: .01 });
   const wave = onFrame(t => joey.handOverride[1] = V3(.3, 1.0 + Math.sin(t * 9) * .12, -.4));
   say('jumpPick');
   const kind = await pickJump();
