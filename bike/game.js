@@ -774,7 +774,7 @@ async function fallsStop() {
   offFrame(wave); joey.handOverride[1] = null;
   say({ ball: 'jumpBall', twirl: 'jumpTwirl', flip: 'jumpFlip' }[kind]);
   // the jump: a wide view from the pond's side, with Rosy and Wazzy on either side
-  shot(V3(FALLS_X + 7.5, 4.6, -1.0), V3(FALLS_X - .8, 3.2, -9), { push: .01 });
+  shot(V3(FALLS_X + 9.5, 7.0, -7.0), V3(FALLS_X - 1.2, 3.0, -8.8), { push: .01 });
   const crouch = kind === 'flip' ? .14 : .08, b = joey.body;
   await tween(.3, k => b.position.y -= crouch / 18);
   const from = b.position.clone(), into = V3(FALLS_X - .4, -.5, -8.2), y0 = b.rotation.y; SFX.whee();
@@ -790,8 +790,7 @@ async function fallsStop() {
   const centre = V3(FALLS_X - .4, -.1, -8.2), big = { ball: 1.2, twirl: .8, flip: 1.5 }[kind];
   burst(centre, { n: Math.round(80 * big), colors: [0xffffff, 0xd8eef8, 0xa8d4ea], size: .22, up: 8, speed: 4, grav: -12, life: 1.4 });
   burst(centre, { n: 30, colors: [0xffffff], size: .4, up: 4, speed: 1.5, grav: -9, life: 1 });
-  const col = mesh(new THREE.CylinderGeometry(.5, .9, 1, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xe8f6fc, transparent: true, opacity: .7, roughness: .1, side: THREE.DoubleSide, depthWrite: false }), centre.x, 0, centre.z, scene); col.castShadow = false;
-  tween(1.1, k => { col.scale.set(1 + k * .6, Math.sin(k * Math.PI) * 3.4 * big + .01, 1 + k * .6); col.position.y = col.scale.y / 2 - .2; col.material.opacity = .7 * (1 - k); }).then(() => scene.remove(col));
+  burst(centre, { n: Math.round(40 * big), colors: [0xffffff, 0xe8f6fc], size: .3, up: 10 * big, speed: 1.2, grav: -14, life: 1.3 }); // a tall plume of spray
   for (let i = 0; i < 3; i++) { const rg = mesh(new THREE.TorusGeometry(1, .05, 6, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, depthWrite: false }), centre.x, -.15, centre.z, scene); rg.rotation.x = Math.PI / 2; rg.castShadow = false;
     tween(1.8 + i * .3, k => { rg.scale.setScalar(.3 + k * (3 + i * .5)); rg.material.opacity = .8 * (1 - k); }, E.out).then(() => scene.remove(rg)); }
   // big drops fly over and soak Rosy and Wazzy
